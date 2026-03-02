@@ -1,0 +1,111 @@
+<script setup lang="ts">
+  import { ref } from 'vue';
+  import axios from 'axios';
+
+  interface Image {
+    id: number;
+    name: string;
+  }
+
+  const images = ref<Image[]>([]);
+  const selectedId = ref<number | null>(null);
+  const selectedFile = ref<File | null>(null);
+  const fileInputRef = ref<HTMLInputElement | null>(null);
+  const uploadMessage = ref<string>('');
+
+  const fetchImages = async () => {
+    try {
+      const response = await axios.get('/images');
+      if (response.status === 200) {
+        images.value = response.data;
+      }
+    } catch (error) {
+      console.error('Erreur lors de la récupération des images:', error);
+    }
+  };
+
+  const handleFileChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    selectedFile.value = target.files?.[0] || null;
+  };
+
+  const uploadImage = async () => {
+    if (!selectedFile.value) return;
+
+    const formData = new FormData();
+    formData.append('file', selectedFile.value);
+
+    try {
+      const response = await axios.post('/images', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      if (response.status === 200) {
+        uploadMessage.value = 'Image uploadée avec succès !';
+        fetchImages(); // Actualiser la liste
+        selectedFile.value = null;
+        if (fileInputRef.value) fileInputRef.value.value = '';
+      }
+    } catch (error: any) {
+      if (error.response?.status === 415) {
+        uploadMessage.value = 'Erreur : Seules les images JPEG sont acceptées.';
+      } else {
+        uploadMessage.value = 'Erreur lors de l\'upload de l\'image.';
+      }
+      console.error('Erreur upload:', error);
+    }
+  };
+
+  // Appel initial pour charger les images
+  fetchImages();
+</script>
+<template>
+  <div id="app">
+
+    <div class="upload-container">
+      <h2>Uploader une nouvelle image</h2>
+      <div class="form-group">
+        <input
+          type="file"
+          ref="fileInputRef"
+          @change="handleFileChange"
+          accept="image/jpeg"
+        />
+        <button @click="uploadImage" :disabled="!selectedFile">
+          Envoyer l'image
+        </button>
+      </div>
+      <p v-if="uploadMessage" :class="{ 'success-msg': uploadMessage.includes('succès'), 'error-msg': uploadMessage.includes('Erreur') }">
+        {{ uploadMessage }}
+      </p>
+    </div>
+
+    <hr />
+
+    <div class="gallery-container">
+      <h2>Available images :</h2>
+      <select v-model="selectedId">
+        <option :value="null" disabled>Choisir une image</option>
+        <option v-for="image in images" :key="image.id" :value="image.id">
+          {{ image.name }} (ID: {{ image.id }})
+        </option>
+      </select>
+
+      <div v-if="selectedId" class="image-preview">
+        <h3>Image sélectionnée :</h3>
+        <img :src="`http://localhost:8080/images/${selectedId}`" alt="Image sélectionnée" />
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.success-msg {
+  color: green;
+}
+
+.error-msg {
+  color: red;
+}
+</style>
