@@ -11,10 +11,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.util.List;
 
 @RestController
 public class ImageController {
@@ -67,18 +73,77 @@ public class ImageController {
     }
   }
 
-  @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-  @ResponseBody
-  public ArrayNode getImageList() {
-    ArrayNode nodes = mapper.createArrayNode();
+    @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+    @ResponseBody
+    public ArrayNode getImageList() {
+        ArrayNode nodes = mapper.createArrayNode();
 
-    imageDao.retrieveAll().forEach(img -> {
-      nodes.addObject()
-              .put("id", img.getId())
-              .put("name", img.getName());
-    });
+        imageDao.retrieveAll().forEach(img -> {
+            nodes.addObject()
+                    .put("id", img.getId());
+        });
 
-    return nodes;
-  }
+        return nodes;
+    }
 
+    // Besoin 11 : Récupérer les méta-données d'une image
+    @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+    public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
+        return imageDao.retrieve(id).map(img -> {
+            try {
+                BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
+                String size = (bimg != null) ? bimg.getWidth() + "*" + bimg.getHeight() : img.getData().length + " bytes";
+                
+                com.fasterxml.jackson.databind.node.ObjectNode metadata = mapper.createObjectNode();
+                metadata.put("Name", img.getName());
+                metadata.put("Type", MediaType.IMAGE_JPEG_VALUE);
+                metadata.put("Size", size);
+                
+                ArrayNode keywordsNode = metadata.putArray("Keywords");
+                img.getKeywords().forEach(keywordsNode::add);
+                
+                return ResponseEntity.ok(metadata);
+            } catch (Exception e) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            }
+        }).orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    // Besoin 12 : Ajout d'un mot-clé à une image
+    @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
+    public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
+        if (!imageDao.retrieve(id).isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+        imageDao.addKeyword(id, tag);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Besoin 13 : Suppression d'un mot-clé d'une image
+    @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
+    public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
+        return imageDao.retrieve(id).map(img -> {
+            if (!img.getKeywords().contains(tag)) {
+                return ResponseEntity.badRequest().build();
+            }
+            imageDao.removeKeyword(id, tag);
+            return ResponseEntity.noContent().build();
+        }).orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    // Besoin 14 : Transférer la liste des mots-clés
+    @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+    @ResponseBody
+    public List<String> getAllKeywords() {
+        return imageDao.getAllKeywords();
+    }
+
+    // Besoin 15 : Rechercher des images par attributs
+    @RequestMapping(value = "/images/search", method = RequestMethod.GET, consumes = "application/json", produces = "application/json; charset=UTF-8")
+    public ResponseEntity<?> searchImages(@RequestBody ImageSearchRequest request) {
+        List<Image> results = imageDao.search(request.getName(), request.getSize(), request.getFormat(), request.getKeywords());
+        ArrayNode nodes = mapper.createArrayNode();
+        results.forEach(img -> nodes.add(img.getId()));
+        return ResponseEntity.ok(nodes);
+    }
 }

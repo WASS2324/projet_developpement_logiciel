@@ -15,6 +15,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.PreparedStatement;
 import java.util.*;
+import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
@@ -32,9 +36,13 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     public void afterPropertiesSet() throws Exception {
         // 1. Création de la table si elle n'existe pas
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint)");
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
 
-        // 2. Création du dossier de stockage s'il n'existe pas
-        Files.createDirectories(Paths.get(IMAGE_DIR));
+        // 2. Création du dossier de stockage s'il n'existe pas -> Modifié pour Besoin 1 : Lever une erreur
+        Path dirPath = Paths.get(IMAGE_DIR);
+        if (!Files.exists(dirPath) || !Files.isDirectory(dirPath)) {
+            throw new RuntimeException("Le dossier images n'existe pas à l'emplacement attendu : " + dirPath.toAbsolutePath());
+        }
 
         // 3. Reconstruction de la HashMap à partir de la base de données
         String sql = "SELECT * FROM images";
@@ -56,7 +64,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
             Image img = new Image(name, data);
             
-            // ASTUCE : Injection de l'ID via réflexion (car Image.java n'a pas de setId)
+            // ASTUCE : Injection de l'ID via réflexion
             try {
                 Field idField = Image.class.getDeclaredField("id");
                 idField.setAccessible(true);
@@ -67,10 +75,51 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             return img;
         });
 
+        // Charger les mots-clés
+        jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
+            long imgId = rs.getLong("image_id");
+            String keyword = rs.getString("keyword");
+            for (Image img : dbImages) {
+                if (img.getId() == imgId) {
+                    img.getKeywords().add(keyword);
+                    break;
+                }
+            }
+        });
+
         // Remplissage final du cache
         images.clear();
         for (Image img : dbImages) {
             images.put(img.getId(), img);
+        }
+
+        // 4. Indexation automatique des images présentes dans le dossier (Besoin 1)
+        try (java.util.stream.Stream<Path> stream = Files.list(dirPath)) {
+            stream.filter(file -> !Files.isDirectory(file))
+                  .forEach(file -> {
+                      String filename = file.getFileName().toString();
+                      // On ignore les fichiers qui sont déjà nommés par leur ID (que des chiffres)
+                      if (!filename.matches("\\d+")) {
+                          String lowerName = filename.toLowerCase();
+                          if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")) {
+                              try {
+                                  byte[] data = Files.readAllBytes(file);
+                                  Image newImg = new Image(filename, data);
+                                  
+                                  // Utilisation de la méthode create pour l'insérer en base et le sauvegarder sous son ID
+                                  create(newImg);
+                                  System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: " + newImg.getId() + ")");
+                                  
+                                  // On supprime le fichier original pour éviter de le re-indexer au prochain démarrage
+                                  Files.delete(file);
+                              } catch (IOException e) {
+                                  e.printStackTrace();
+                              }
+                          }
+                      }
+                  });
+        } catch (IOException e) {
+            e.printStackTrace();
         }
     }
 
@@ -141,5 +190,58 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     @Override
     public void update(final Image img, final String[] params) {
         // Non implémenté
+    }
+
+    public void addKeyword(long id, String keyword) {
+        Image img = images.get(id);
+        if (img != null && !img.getKeywords().contains(keyword)) {
+            jdbcTemplate.update("INSERT INTO image_keywords (image_id, keyword) VALUES (?, ?)", id, keyword);
+            img.getKeywords().add(keyword);
+        }
+    }
+
+    public void removeKeyword(long id, String keyword) {
+        Image img = images.get(id);
+        if (img != null && img.getKeywords().contains(keyword)) {
+            jdbcTemplate.update("DELETE FROM image_keywords WHERE image_id = ? AND keyword = ?", id, keyword);
+            img.getKeywords().remove(keyword);
+        }
+    }
+
+    public List<String> getAllKeywords() {
+        return jdbcTemplate.queryForList("SELECT DISTINCT keyword FROM image_keywords ORDER BY keyword", String.class);
+    }
+
+    public List<Image> search(String name, String size, String format, List<String> keywords) {
+        return images.values().stream().filter(img -> {
+            if (name != null && !name.isEmpty() && !img.getName().toLowerCase().contains(name.toLowerCase())) {
+                return false;
+            }
+            if (format != null && !format.isEmpty() && !img.getName().toLowerCase().endsWith(format.toLowerCase())) {
+                return false;
+            }
+            if (keywords != null && !keywords.isEmpty()) {
+                if (!img.getKeywords().containsAll(keywords)) {
+                    return false;
+                }
+            }
+            if (size != null && !size.isEmpty()) {
+                try {
+                    BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
+                    if (bimg != null) {
+                        String w = String.valueOf(bimg.getWidth());
+                        String h = String.valueOf(bimg.getHeight());
+                        if (!size.equals(w) && !size.equals(h)) {
+                            return false;
+                        }
+                    } else {
+                        return false;
+                    }
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+            return true;
+        }).collect(Collectors.toList());
     }
 }

@@ -5,6 +5,7 @@ public class Image {
   private Long id;
   private String name;
   private byte[] data;
+  private java.util.List<String> keywords = new java.util.ArrayList<>();
 
   public Image(final String name, final byte[] data) {
     id = count++;
@@ -26,5 +27,13 @@ public class Image {
   
   public byte[] getData() {
     return data;
+  }
+
+  public java.util.List<String> getKeywords() {
+    return keywords;
+  }
+
+  public void setKeywords(java.util.List<String> keywords) {
+    this.keywords = keywords;
   }
 }
