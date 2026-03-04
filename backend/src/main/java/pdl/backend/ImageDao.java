@@ -104,11 +104,31 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                           if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")) {
                               try {
                                   byte[] data = Files.readAllBytes(file);
-                                  Image newImg = new Image(filename, data);
                                   
-                                  // Utilisation de la méthode create pour l'insérer en base et le sauvegarder sous son ID
-                                  create(newImg);
-                                  System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: " + newImg.getId() + ")");
+                                  Optional<Image> existingImgOpt = images.values().stream()
+                                          .filter(img -> img.getName().equals(filename))
+                                          .findFirst();
+
+                                  if (existingImgOpt.isPresent()) {
+                                      Image existingImg = existingImgOpt.get();
+                                      // Mettre à jour la base de données (taille)
+                                      jdbcTemplate.update("UPDATE images SET size = ? WHERE id = ?", data.length, existingImg.getId());
+                                      
+                                      // Mettre à jour l'objet
+                                      existingImg.setData(data);
+                                      
+                                      // Mettre à jour le fichier sur le disque sous son ID
+                                      try (FileOutputStream fos = new FileOutputStream(IMAGE_DIR + existingImg.getId())) {
+                                          fos.write(data);
+                                      }
+                                      System.out.println("Image mise à jour lors de l'indexation : " + filename + " (ID: " + existingImg.getId() + ")");
+                                  } else {
+                                      Image newImg = new Image(filename, data);
+                                      
+                                      // Utilisation de la méthode create pour l'insérer en base et le sauvegarder sous son ID
+                                      create(newImg);
+                                      System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: " + newImg.getId() + ")");
+                                  }
                                   
                                   // On supprime le fichier original pour éviter de le re-indexer au prochain démarrage
                                   Files.delete(file);
