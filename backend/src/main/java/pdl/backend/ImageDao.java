@@ -52,9 +52,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             String name = rs.getString("name");
             byte[] data = new byte[0];
 
-            // Lecture du fichier binaire sur le disque pour chaque entrée de la BDD
+            // Lecture du fichier binaire sur le disque pour chaque entrée de la BDD via son nom
             try {
-                Path path = Paths.get(IMAGE_DIR + id);
+                Path path = Paths.get(IMAGE_DIR + name);
                 if (Files.exists(path)) {
                     data = Files.readAllBytes(path);
                 }
@@ -98,20 +98,22 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             stream.filter(file -> !Files.isDirectory(file))
                   .forEach(file -> {
                       String filename = file.getFileName().toString();
-                      // On ignore les fichiers qui sont déjà nommés par leur ID (que des chiffres)
-                      if (!filename.matches("\\d+")) {
+                      
+                      // On vérifie si ce fichier est déjà dans la base
+                      boolean alreadyIndexed = images.values().stream().anyMatch(img -> img.getName().equals(filename));
+                      
+                      if (!alreadyIndexed) {
                           String lowerName = filename.toLowerCase();
                           if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")) {
                               try {
                                   byte[] data = Files.readAllBytes(file);
                                   Image newImg = new Image(filename, data);
                                   
-                                  // Utilisation de la méthode create pour l'insérer en base et le sauvegarder sous son ID
-                                  create(newImg);
+                                  // Insertion uniquement en base de données et dans le cache (le fichier est déjà sur disque)
+                                  indexExistingFile(newImg);
                                   System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: " + newImg.getId() + ")");
                                   
-                                  // On supprime le fichier original pour éviter de le re-indexer au prochain démarrage
-                                  Files.delete(file);
+                                  // NB: On ne supprime plus le fichier original car c'est lui qui sert de source désormais.
                               } catch (IOException e) {
                                   e.printStackTrace();
                               }
@@ -125,6 +127,18 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
     @Override
     public void create(final Image img) {
+        // Sauvegarde du fichier binaire sur le disque avec son nom original AVANT l'insertion en BDD
+        try (FileOutputStream fos = new FileOutputStream(IMAGE_DIR + img.getName())) {
+            fos.write(img.getData());
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+
+        // On réutilise la méthode d'insertion pour éviter la duplication
+        indexExistingFile(img);
+    }
+    
+    private void indexExistingFile(Image img) {
         // 1. Insertion des méta-données (nom, type, taille) dans la BDD
         String sql = "INSERT INTO images (name, type, size) VALUES (?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -150,14 +164,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             e.printStackTrace();
         }
 
-        // 3. Sauvegarde du fichier binaire sur le disque
-        try (FileOutputStream fos = new FileOutputStream(IMAGE_DIR + newId)) {
-            fos.write(img.getData());
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        // 4. Ajout dans la HashMap pour accès immédiat
+        // 3. Ajout dans la HashMap pour accès immédiat
         images.put(img.getId(), img);
     }
 
@@ -176,9 +183,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // Suppression BDD
         jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
         
-        // Suppression Fichier
+        // Suppression Fichier en utilisant son nom
         try {
-            Files.deleteIfExists(Paths.get(IMAGE_DIR + img.getId()));
+            Files.deleteIfExists(Paths.get(IMAGE_DIR + img.getName()));
         } catch (IOException e) {
             e.printStackTrace();
         }
