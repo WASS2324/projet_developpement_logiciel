@@ -29,10 +29,6 @@ public class Image {
     return data;
   }
 
-  public void setData(final byte[] data) {
-    this.data = data;
-  }
-
   public java.util.List<String> getKeywords() {
     return keywords;
   }
