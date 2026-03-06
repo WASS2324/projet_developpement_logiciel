@@ -30,7 +30,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     private final Map<Long, Image> images = new HashMap<>();
     
     // Le dossier de stockage des fichiers
-    private static final String IMAGE_DIR = "src/main/resources/images/";
+    public static String IMAGE_DIR = "src/main/resources/images/";
 
     @Override
     public void afterPropertiesSet() throws Exception {
