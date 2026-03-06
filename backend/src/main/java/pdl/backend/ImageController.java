@@ -80,7 +80,8 @@ public class ImageController {
 
         imageDao.retrieveAll().forEach(img -> {
             nodes.addObject()
-                    .put("id", img.getId());
+                    .put("id", img.getId())
+                    .put("name", img.getName());
         });
 
         return nodes;
