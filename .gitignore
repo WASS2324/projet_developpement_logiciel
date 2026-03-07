@@ -1,1 +1,38 @@
+# OS / Système
+.DS_Store
+Thumbs.db
 *Zone.Identifier
+
+# IDEs (VSCode, IntelliJ, etc)
+.idea/
+.vscode/
+*.iml
+
+# ==========================================
+# BACKEND (Java 21 / Spring Boot 3.5.x)
+# ==========================================
+# Dossier de compilation Maven
+backend/target/
+
+# Logs éventuels du serveur
+backend/logs/
+backend/*.log
+
+
+# ==========================================
+# FRONTEND (Vue.js 3 / TypeScript)
+# ==========================================
+# Dépendances Node.js
+frontend/node_modules/
+
+# Dossiers de build Vite
+frontend/dist/
+frontend/dist-ssr/
+
+# Logs npm/yarn
+frontend/npm-debug.log*
+frontend/yarn-error.log*
+
+# Fichiers d'environnement local (si besoin)
+frontend/.env.local
+frontend/.env.*.local
