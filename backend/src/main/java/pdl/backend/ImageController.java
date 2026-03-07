@@ -34,117 +34,131 @@ public class ImageController {
     this.imageDao = imageDao;
   }
 
-  @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = MediaType.IMAGE_JPEG_VALUE)
+  @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
+      MediaType.IMAGE_PNG_VALUE }) // C'est une méthode GET Serveur ---> nous
   public ResponseEntity<?> getImage(@PathVariable long id) {
     return imageDao.retrieve(id)
-            .map(image -> ResponseEntity
-                    .ok()
-                    .contentType(MediaType.IMAGE_JPEG)
-                    .body(image.getData()))
-            .orElseGet(() -> ResponseEntity.notFound().build());
+        .map(image -> ResponseEntity
+            .ok()
+            .contentType(image.getName().toLowerCase().endsWith(".png") ? MediaType.IMAGE_PNG
+                : MediaType.IMAGE_JPEG) // ici on se pose la questeion si
+            // c'est un png ou jpeg et on affecte le type necessaire
+
+            .body(image.getData()))
+        .orElseGet(() -> ResponseEntity.notFound().build());
 
   }
 
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id) {
     return imageDao.retrieve(id)
-            .map(image -> {
-              imageDao.delete(image);
-              return ResponseEntity.ok().build();
-            })
-            .orElseGet(() -> ResponseEntity.notFound().build());
+        .map(image -> {
+          imageDao.delete(image);
+          return ResponseEntity.noContent().build(); // modification on passe de 200 ----> 204 car on a supprimé l'image
+          // la précision est importante afin de rester cohérent
+        })
+        .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-  @RequestMapping(value = "/images", method = RequestMethod.POST)
+  @RequestMapping(value = "/images", method = RequestMethod.POST) // ici on utilise
+  // la méthode POST car on va ajouter une image Nous -----> serveur
   public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
-      RedirectAttributes redirectAttributes) {
-    if (!MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())) {
+      RedirectAttributes redirectAttributes) { // Ici on récupére le fichier
+    // et si ce n'est pas un JPEG ou PNG on retourne une erreur
+    if (!MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())
+        && !MediaType.IMAGE_PNG_VALUE.equals(file.getContentType())) {
       return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
     }
 
-    try {
+    try { // ici on rentre dans le cas ou c'est un format qui nous interesse
+      // on crée un objet Image avec le nom du fichier et les données du fichier
       Image img = new Image(file.getOriginalFilename(), file.getBytes());
-      System.out.println("Uploaded image data length: " + img.getData().length);  // Log ajouté
-      imageDao.create(img);
-      return ResponseEntity.ok().build();
+
+      System.out.println("Uploaded image data length: " + img.getData().length); // Log ajouté
+      imageDao.create(img); // ici on va utiliser la fonction create pour crée l'image
+      // avec les données stocké dans img et on return en bas le code pour dire que
+      // tout s'est bien passé
+      return ResponseEntity.status(HttpStatus.CREATED).build(); // modification on passe de 200 ----> 201
     } catch (Exception e) {
+      // cas ou il y'a eu une erreur on return une internal erreur du serveur
       e.printStackTrace();
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
 
-    @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-    @ResponseBody
-    public ArrayNode getImageList() {
-        ArrayNode nodes = mapper.createArrayNode();
+  @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ArrayNode getImageList() {
+    ArrayNode nodes = mapper.createArrayNode();
 
-        imageDao.retrieveAll().forEach(img -> {
-            nodes.addObject()
-                    .put("id", img.getId())
-                    .put("name", img.getName());
-        });
+    imageDao.retrieveAll().forEach(img -> {
+      nodes.addObject()
+          .put("id", img.getId())
+          .put("name", img.getName());
+    });
 
-        return nodes;
+    return nodes;
+  }
+
+  // Besoin 11 : Récupérer les méta-données d'une image
+  @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
+    return imageDao.retrieve(id).map(img -> {
+      try {
+        BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
+        String size = (bimg != null) ? bimg.getWidth() + "*" + bimg.getHeight() : img.getData().length + " bytes";
+
+        com.fasterxml.jackson.databind.node.ObjectNode metadata = mapper.createObjectNode();
+        metadata.put("Name", img.getName());
+        metadata.put("Type", MediaType.IMAGE_JPEG_VALUE);
+        metadata.put("Size", size);
+
+        ArrayNode keywordsNode = metadata.putArray("Keywords");
+        img.getKeywords().forEach(keywordsNode::add);
+
+        return ResponseEntity.ok(metadata);
+      } catch (Exception e) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      }
+    }).orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
+  // Besoin 12 : Ajout d'un mot-clé à une image
+  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
+  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
+    if (!imageDao.retrieve(id).isPresent()) {
+      return ResponseEntity.notFound().build();
     }
+    imageDao.addKeyword(id, tag);
+    return ResponseEntity.noContent().build();
+  }
 
-    // Besoin 11 : Récupérer les méta-données d'une image
-    @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-    public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
-        return imageDao.retrieve(id).map(img -> {
-            try {
-                BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
-                String size = (bimg != null) ? bimg.getWidth() + "*" + bimg.getHeight() : img.getData().length + " bytes";
-                
-                com.fasterxml.jackson.databind.node.ObjectNode metadata = mapper.createObjectNode();
-                metadata.put("Name", img.getName());
-                metadata.put("Type", MediaType.IMAGE_JPEG_VALUE);
-                metadata.put("Size", size);
-                
-                ArrayNode keywordsNode = metadata.putArray("Keywords");
-                img.getKeywords().forEach(keywordsNode::add);
-                
-                return ResponseEntity.ok(metadata);
-            } catch (Exception e) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-            }
-        }).orElseGet(() -> ResponseEntity.notFound().build());
-    }
+  // Besoin 13 : Suppression d'un mot-clé d'une image
+  @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
+  public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
+    return imageDao.retrieve(id).map(img -> {
+      if (!img.getKeywords().contains(tag)) {
+        return ResponseEntity.badRequest().build();
+      }
+      imageDao.removeKeyword(id, tag);
+      return ResponseEntity.noContent().build();
+    }).orElseGet(() -> ResponseEntity.notFound().build());
+  }
 
-    // Besoin 12 : Ajout d'un mot-clé à une image
-    @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-    public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
-        if (!imageDao.retrieve(id).isPresent()) {
-            return ResponseEntity.notFound().build();
-        }
-        imageDao.addKeyword(id, tag);
-        return ResponseEntity.noContent().build();
-    }
+  // Besoin 14 : Transférer la liste des mots-clés
+  @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public List<String> getAllKeywords() {
+    return imageDao.getAllKeywords();
+  }
 
-    // Besoin 13 : Suppression d'un mot-clé d'une image
-    @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
-    public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
-        return imageDao.retrieve(id).map(img -> {
-            if (!img.getKeywords().contains(tag)) {
-                return ResponseEntity.badRequest().build();
-            }
-            imageDao.removeKeyword(id, tag);
-            return ResponseEntity.noContent().build();
-        }).orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    // Besoin 14 : Transférer la liste des mots-clés
-    @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
-    @ResponseBody
-    public List<String> getAllKeywords() {
-        return imageDao.getAllKeywords();
-    }
-
-    // Besoin 15 : Rechercher des images par attributs
-    @RequestMapping(value = "/images/search", method = RequestMethod.GET, consumes = "application/json", produces = "application/json; charset=UTF-8")
-    public ResponseEntity<?> searchImages(@RequestBody ImageSearchRequest request) {
-        List<Image> results = imageDao.search(request.getName(), request.getSize(), request.getFormat(), request.getKeywords());
-        ArrayNode nodes = mapper.createArrayNode();
-        results.forEach(img -> nodes.add(img.getId()));
-        return ResponseEntity.ok(nodes);
-    }
+  // Besoin 15 : Rechercher des images par attributs
+  @RequestMapping(value = "/images/search", method = RequestMethod.GET, consumes = "application/json", produces = "application/json; charset=UTF-8")
+  public ResponseEntity<?> searchImages(@RequestBody ImageSearchRequest request) {
+    List<Image> results = imageDao.search(request.getName(), request.getSize(), request.getFormat(),
+        request.getKeywords());
+    ArrayNode nodes = mapper.createArrayNode();
+    results.forEach(img -> nodes.add(img.getId()));
+    return ResponseEntity.ok(nodes);
+  }
 }
