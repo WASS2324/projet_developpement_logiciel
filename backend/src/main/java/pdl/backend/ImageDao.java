@@ -42,7 +42,18 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // ==========================================================================================
         // 1. Création de la table si elle n'existe pas
         jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint)");
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int)" // on
+                                                                                                                                                                            // rajoute
+                                                                                                                                                                            // widh
+                                                                                                                                                                            // et
+                                                                                                                                                                            // int
+                                                                                                                                                                            // pour
+                                                                                                                                                                            // effectuer
+                                                                                                                                                                            // des
+                                                                                                                                                                            // recherches
+                                                                                                                                                                            // plus
+                                                                                                                                                                            // efficaces
+        );
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
 
@@ -73,9 +84,13 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
             long id = rs.getLong("id"); // recuperation de l'ID
             String name = rs.getString("name"); // recuperation du name
-            byte[] data = new byte[0]; // permet d'eviter l'erreur NullPointerException ( faire planter le serveur si
-                                       // par exemple l'image a été supprimé du dossier mais pas de la BDD) on renvoie
-                                       // un tableau vide a la place pour pas faire planter notre serveur
+            byte[] data = new byte[0];
+            int width = rs.getInt("width");
+            int height = rs.getInt("height"); // permet d'eviter l'erreur NullPointerException ( faire planter le
+                                              // serveur si
+                                              // par exemple l'image a été supprimé du dossier mais pas de la BDD) on
+                                              // renvoie
+                                              // un tableau vide a la place pour pas faire planter notre serveur
 
             // binaire sur le disque dur pour chaque entrée de la BDD via son nom
             try {
@@ -93,9 +108,16 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             // Permet de ne pas recréer un ID pour chaque image car il est déjà
             // dans la BDD
             try {
-                Field idField = Image.class.getDeclaredField("id"); // on recupere l'id
-                idField.setAccessible(true); // on l'active
-                idField.set(img, id); // on l'injecte dans l'image
+
+                Field idField = Image.class.getDeclaredField("id");// on recupere l'id
+                Field wField = Image.class.getDeclaredField("width");
+                Field hField = Image.class.getDeclaredField("height");
+                idField.setAccessible(true);
+                wField.setAccessible(true);
+                hField.setAccessible(true);// on l'active
+                idField.set(img, id);
+                wField.set(img, width);
+                hField.set(img, height);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -173,16 +195,35 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
 
     private void indexExistingFile(Image img) {
-        // 1. Insertion des méta-données (nom, type, taille) dans la BDD
-        String sql = "INSERT INTO images (name, type, size) VALUES (?, ?, ?)";
+        int width = 0;
+        int height = 0;
+
+        // On extrait les dimensions (On prépare le terrain pour BoofCV ici plus tard)
+        try {
+            BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
+            if (bimg != null) {
+                width = bimg.getWidth();
+                height = bimg.getHeight();
+            }
+        } catch (IOException e) {
+            e.printStackTrace(); // L'image est peut-être corrompue
+        }
+
+        String sql = "INSERT INTO images (name, type, size, width, height) VALUES (?, ?, ?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
+        // Variables finales pour le thread JDBC
+        final int w = width;
+        final int h = height;
+
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, new String[] { "id" }); // Spécifie la colonne clé
+            PreparedStatement ps = connection.prepareStatement(sql, new String[] { "id" });
             ps.setString(1, img.getName());
             String contentType = img.getName().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
             ps.setString(2, contentType);
-            ps.setLong(3, img.getData().length); // Taille des données
+            ps.setLong(3, img.getData().length);
+            ps.setInt(4, w);
+            ps.setInt(5, h);
             return ps;
         }, keyHolder);
 
@@ -268,18 +309,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                 }
             }
             if (size != null && !size.isEmpty()) {
-                try {
-                    BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(img.getData()));
-                    if (bimg != null) {
-                        String w = String.valueOf(bimg.getWidth());
-                        String h = String.valueOf(bimg.getHeight());
-                        if (!size.equals(w) && !size.equals(h)) {
-                            return false;
-                        }
-                    } else {
-                        return false;
-                    }
-                } catch (Exception e) {
+                // Utilisation directe des attributs en mémoire (Ultra-rapide)
+                String w = String.valueOf(img.getWidth());
+                String h = String.valueOf(img.getHeight());
+
+                if (!size.equals(w) && !size.equals(h)) {
                     return false;
                 }
             }
