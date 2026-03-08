@@ -28,31 +28,56 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
     // Le cache mémoire (HashMap)
     private final Map<Long, Image> images = new HashMap<>();
-    
+
     // Le dossier de stockage des fichiers
     public static String IMAGE_DIR = "src/main/resources/images/";
 
     @Override
     public void afterPropertiesSet() throws Exception {
-        // 1. Création de la table si elle n'existe pas
-        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint)");
-        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
 
-        // 2. Création du dossier de stockage s'il n'existe pas -> Modifié pour Besoin 1 : Lever une erreur
+        // ==========================================================================================
+
+        // VERIFIE QUE LA BASE DONNES EXISTE SINON LA CREER
+
+        // ==========================================================================================
+        // 1. Création de la table si elle n'existe pas
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint)");
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
+
+        // ==========================================================================================
+
+        // Verifie si le folder existe et que ce n'est pas un fichier .txt ou autre
+
+        // ==========================================================================================
+        // 2. Création du dossier de stockage s'il n'existe pas
         Path dirPath = Paths.get(IMAGE_DIR);
         if (!Files.exists(dirPath) || !Files.isDirectory(dirPath)) {
-            throw new RuntimeException("Le dossier images n'existe pas à l'emplacement attendu : " + dirPath.toAbsolutePath());
+            throw new RuntimeException(
+                    "Le dossier images n'existe pas à l'emplacement attendu : " + dirPath.toAbsolutePath());
         }
+
+        // ==========================================================================================
+
+        // Reconstruction de la HashMap à partir de la base de données car c'est plus
+        // efficace et surtout utilisable par Java
+
+        // ==========================================================================================
 
         // 3. Reconstruction de la HashMap à partir de la base de données
         String sql = "SELECT * FROM images";
-        
-        List<Image> dbImages = jdbcTemplate.query(sql, (rs, rowNum) -> {
-            long id = rs.getLong("id");
-            String name = rs.getString("name");
-            byte[] data = new byte[0];
 
-            // Lecture du fichier binaire sur le disque pour chaque entrée de la BDD via son nom
+        List<Image> dbImages = jdbcTemplate.query(sql, (rs, rowNum) -> { // rs = resultat de la ligne -> {
+            // rowNum = numero de la ligne} // donc ici pour chaque ligne on execute sql()
+
+            long id = rs.getLong("id"); // recuperation de l'ID
+            String name = rs.getString("name"); // recuperation du name
+            byte[] data = new byte[0]; // permet d'eviter l'erreur NullPointerException ( faire planter le serveur si
+                                       // par exemple l'image a été supprimé du dossier mais pas de la BDD) on renvoie
+                                       // un tableau vide a la place pour pas faire planter notre serveur
+
+            // binaire sur le disque dur pour chaque entrée de la BDD via son nom
             try {
                 Path path = Paths.get(IMAGE_DIR + name);
                 if (Files.exists(path)) {
@@ -62,20 +87,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                 e.printStackTrace();
             }
 
-            Image img = new Image(name, data);
-            
-            // ASTUCE : Injection de l'ID via réflexion
+            Image img = new Image(name, data); // donc soit en renvoie l'image avec les données du fichier soit un
+                                               // tableau vide
+
+            // Permet de ne pas recréer un ID pour chaque image car il est déjà
+            // dans la BDD
             try {
-                Field idField = Image.class.getDeclaredField("id");
-                idField.setAccessible(true);
-                idField.set(img, id);
+                Field idField = Image.class.getDeclaredField("id"); // on recupere l'id
+                idField.setAccessible(true); // on l'active
+                idField.set(img, id); // on l'injecte dans l'image
             } catch (Exception e) {
                 e.printStackTrace();
             }
             return img;
         });
 
-        // Charger les mots-clés
+        // On récupère les mots clés dans la table image_keywords et on les stock dans
+        // notre HashMap
         jdbcTemplate.query("SELECT image_id, keyword FROM image_keywords", (rs) -> {
             long imgId = rs.getLong("image_id");
             String keyword = rs.getString("keyword");
@@ -87,39 +115,44 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             }
         });
 
-        // Remplissage final du cache
-        images.clear();
-        for (Image img : dbImages) {
+        // Remplissage final du cache (MAP Indéxé par ID)
+        images.clear(); // on vide d'abord notre Hashmap pour ne pas avoir n'importe quoi
+        for (Image img : dbImages) { // en remplis notre hashmap avec les données récupéré en haut
             images.put(img.getId(), img);
         }
 
         // 4. Indexation automatique des images présentes dans le dossier (Besoin 1)
         try (java.util.stream.Stream<Path> stream = Files.list(dirPath)) {
             stream.filter(file -> !Files.isDirectory(file))
-                  .forEach(file -> {
-                      String filename = file.getFileName().toString();
-                      
-                      // On vérifie si ce fichier est déjà dans la base
-                      boolean alreadyIndexed = images.values().stream().anyMatch(img -> img.getName().equals(filename));
-                      
-                      if (!alreadyIndexed) {
-                          String lowerName = filename.toLowerCase();
-                          if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") || lowerName.endsWith(".png")) {
-                              try {
-                                  byte[] data = Files.readAllBytes(file);
-                                  Image newImg = new Image(filename, data);
-                                  
-                                  // Insertion uniquement en base de données et dans le cache (le fichier est déjà sur disque)
-                                  indexExistingFile(newImg);
-                                  System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: " + newImg.getId() + ")");
-                                  
-                                  // NB: On ne supprime plus le fichier original car c'est lui qui sert de source désormais.
-                              } catch (IOException e) {
-                                  e.printStackTrace();
-                              }
-                          }
-                      }
-                  });
+                    .forEach(file -> {
+                        String filename = file.getFileName().toString();
+
+                        // On vérifie si ce fichier est déjà dans la base
+                        boolean alreadyIndexed = images.values().stream()
+                                .anyMatch(img -> img.getName().equals(filename));
+
+                        if (!alreadyIndexed) {
+                            String lowerName = filename.toLowerCase();
+                            if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")
+                                    || lowerName.endsWith(".png")) {
+                                try {
+                                    byte[] data = Files.readAllBytes(file);
+                                    Image newImg = new Image(filename, data);
+
+                                    // Insertion uniquement en base de données et dans le cache (le fichier est déjà
+                                    // sur disque)
+                                    indexExistingFile(newImg);
+                                    System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: "
+                                            + newImg.getId() + ")");
+
+                                    // NB: On ne supprime plus le fichier original car c'est lui qui sert de source
+                                    // désormais.
+                                } catch (IOException e) {
+                                    e.printStackTrace();
+                                }
+                            }
+                        }
+                    });
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -127,7 +160,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
     @Override
     public void create(final Image img) {
-        // Sauvegarde du fichier binaire sur le disque avec son nom original AVANT l'insertion en BDD
+        // Sauvegarde du fichier binaire sur le disque avec son nom original AVANT
+        // l'insertion en BDD
         try (FileOutputStream fos = new FileOutputStream(IMAGE_DIR + img.getName())) {
             fos.write(img.getData());
         } catch (IOException e) {
@@ -137,17 +171,18 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // On réutilise la méthode d'insertion pour éviter la duplication
         indexExistingFile(img);
     }
-    
+
     private void indexExistingFile(Image img) {
         // 1. Insertion des méta-données (nom, type, taille) dans la BDD
         String sql = "INSERT INTO images (name, type, size) VALUES (?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"id"});  // Spécifie la colonne clé
+            PreparedStatement ps = connection.prepareStatement(sql, new String[] { "id" }); // Spécifie la colonne clé
             ps.setString(1, img.getName());
-            ps.setString(2, "image/jpeg");  // Type hardcodé car le contrôleur vérifie que c'est du JPEG
-            ps.setLong(3, img.getData().length);  // Taille des données
+            String contentType = img.getName().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+            ps.setString(2, contentType);
+            ps.setLong(3, img.getData().length); // Taille des données
             return ps;
         }, keyHolder);
 
@@ -182,7 +217,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     public void delete(final Image img) {
         // Suppression BDD
         jdbcTemplate.update("DELETE FROM images WHERE id = ?", img.getId());
-        
+
         // Suppression Fichier en utilisant son nom
         try {
             Files.deleteIfExists(Paths.get(IMAGE_DIR + img.getName()));
