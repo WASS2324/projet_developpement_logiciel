@@ -92,9 +92,13 @@ public class ImageController {
     ArrayNode nodes = mapper.createArrayNode();
 
     imageDao.retrieveAll().forEach(img -> {
-      nodes.addObject()
-          .put("id", img.getId())
-          .put("name", img.getName());
+      com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+      obj.put("id", img.getId());
+      obj.put("name", img.getName());
+      
+      ArrayNode keywordsNode = mapper.createArrayNode();
+      img.getKeywords().forEach(keywordsNode::add);
+      obj.set("keywords", keywordsNode);
     });
 
     return nodes;

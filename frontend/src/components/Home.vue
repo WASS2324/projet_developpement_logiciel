@@ -1,10 +1,11 @@
 <script setup lang="ts">
-  import { ref } from 'vue';
+import { ref, computed } from 'vue';
   import axios from 'axios';
 
   interface Image {
     id: number;
     name: string;
+    keywords?: string[];
   }
 
   const images = ref<Image[]>([]);
@@ -12,6 +13,18 @@
   const selectedFile = ref<File | null>(null);
   const fileInputRef = ref<HTMLInputElement | null>(null);
   const uploadMessage = ref<string>('');
+  const searchQuery = ref<string>('');
+
+  const filteredImages = computed(() => {
+    if (!searchQuery.value) return images.value;
+    const query = searchQuery.value.toLowerCase();
+    return images.value.filter(img => {
+      const matchName = img.name.toLowerCase().includes(query);
+      const matchId = img.id.toString().includes(query);
+      const matchKeyword = img.keywords && img.keywords.some(k => k.toLowerCase().includes(query));
+      return matchName || matchId || matchKeyword;
+    });
+  });
 
   const fetchImages = async () => {
     try {
@@ -57,6 +70,22 @@
     }
   };
 
+  const deleteImage = async () => {
+    if (!selectedId.value) return;
+
+    try {
+      const response = await axios.delete(`/images/${selectedId.value}`);
+      if (response.status === 204 || response.status === 200) {
+        uploadMessage.value = 'Image supprimée avec succès !';
+        selectedId.value = null;
+        fetchImages();
+      }
+    } catch (error) {
+      console.error('Erreur lors de la suppression:', error);
+      uploadMessage.value = 'Erreur lors de la suppression de l\'image.';
+    }
+  };
+
   // Appel initial pour charger les images
   fetchImages();
 </script>
@@ -85,15 +114,25 @@
 
     <div class="gallery-container">
       <h2>Available images :</h2>
+      <div class="search-group">
+        <input 
+          type="text" 
+          v-model="searchQuery" 
+          placeholder="Rechercher par nom, ID ou mot-clé..." 
+          class="search-input"
+        />
+      </div>
       <select v-model="selectedId">
         <option :value="null" disabled>Choisir une image</option>
-        <option v-for="image in images" :key="image.id" :value="image.id">
+        <option v-for="image in filteredImages" :key="image.id" :value="image.id">
           {{ image.name }} (ID: {{ image.id }})
         </option>
       </select>
 
       <div v-if="selectedId" class="image-preview">
         <h3>Image sélectionnée :</h3>
+        <button @click="deleteImage" class="delete-btn">Supprimer l'image</button>
+        <br/><br/>
         <img :src="`http://localhost:8080/images/${selectedId}`" alt="Image sélectionnée" />
       </div>
     </div>
@@ -107,5 +146,25 @@
 
 .error-msg {
   color: red;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+}
+
+.delete-btn {
+  background-color: #ff4d4f;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.delete-btn:hover {
+  background-color: #ff7875;
 }
 </style>
