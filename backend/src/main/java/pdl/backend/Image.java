@@ -6,6 +6,8 @@ public class Image {
   private String name;
   private byte[] data;
   private java.util.List<String> keywords = new java.util.ArrayList<>();
+  private int width;
+  private int height;
 
   public Image(final String name, final byte[] data) {
     id = count++;
@@ -35,5 +37,21 @@ public class Image {
 
   public void setKeywords(java.util.List<String> keywords) {
     this.keywords = keywords;
+  }
+
+  public int getWidth() {
+    return width;
+  }
+
+  public void setWidth(int width) {
+    this.width = width;
+  }
+
+  public int getHeight() {
+    return height;
+  }
+
+  public void setHeight(int height) {
+    this.height = height;
   }
 }

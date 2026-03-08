@@ -41,7 +41,7 @@
           'Content-Type': 'multipart/form-data',
         },
       });
-      if (response.status === 200) {
+      if (response.status === 201 || response.status === 200) {
         uploadMessage.value = 'Image uploadée avec succès !';
         fetchImages(); // Actualiser la liste
         selectedFile.value = null;
@@ -49,7 +49,7 @@
       }
     } catch (error: any) {
       if (error.response?.status === 415) {
-        uploadMessage.value = 'Erreur : Seules les images JPEG sont acceptées.';
+        uploadMessage.value = 'Erreur : Seules les images JPEG et PNG sont acceptées.';
       } else {
         uploadMessage.value = 'Erreur lors de l\'upload de l\'image.';
       }
@@ -70,7 +70,7 @@
           type="file"
           ref="fileInputRef"
           @change="handleFileChange"
-          accept="image/jpeg"
+          accept="image/jpeg, image/png"
         />
         <button @click="uploadImage" :disabled="!selectedFile">
           Envoyer l'image

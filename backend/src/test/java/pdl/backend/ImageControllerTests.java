@@ -42,6 +42,8 @@ public class ImageControllerTests {
 	@Test
 	public void getImageShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(0)).thenReturn(Optional.ofNullable(image));
+		when(image.getName()).thenReturn("test.jpg");
+		when(image.getData()).thenReturn(new byte[]{1, 2, 3});
 		this.mockMvc.perform(get("/images/0")).andExpect(status().isOk());
 		verify(imageDAO).retrieve(0);
 	}
@@ -67,7 +69,7 @@ public class ImageControllerTests {
 		mockMvc.perform(
 						MockMvcRequestBuilders.multipart("/images").file(file)
 				)
-				.andExpect(status().isOk());
+				.andExpect(status().isCreated());
 
 		verify(imageDAO).create(any(Image.class));
 	}
@@ -112,7 +114,7 @@ public class ImageControllerTests {
 		doNothing().when(imageDAO).delete(image);
 
 		mockMvc.perform(delete("/images/0"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		verify(imageDAO).retrieve(0L);
 		verify(imageDAO).delete(image);

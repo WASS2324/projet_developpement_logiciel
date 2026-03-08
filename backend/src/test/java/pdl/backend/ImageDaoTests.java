@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -22,6 +23,8 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doAnswer;
 
 public class ImageDaoTests {
+
+    private String originalImageDir;
 
     @Mock
     private JdbcTemplate jdbcTemplate;
@@ -31,6 +34,7 @@ public class ImageDaoTests {
 
     @BeforeEach
     public void setup() {
+        originalImageDir = ImageDao.IMAGE_DIR;
         MockitoAnnotations.openMocks(this);
         // Mock the JdbcTemplate behavior so it doesn't crash during afterPropertiesSet
         when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
@@ -41,6 +45,11 @@ public class ImageDaoTests {
             keyHolder.getKeyList().add(java.util.Map.of("id", idCounter.getAndIncrement()));
             return 1;
         }).when(jdbcTemplate).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
+    }
+
+    @AfterEach
+    public void teardown() {
+        ImageDao.IMAGE_DIR = originalImageDir;
     }
 
     @Test
