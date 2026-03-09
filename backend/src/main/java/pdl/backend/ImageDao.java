@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import com.pgvector.PGvector;
+import org.postgresql.util.PGobject;
 
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
@@ -40,19 +42,12 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // VERIFIE QUE LA BASE DONNES EXISTE SINON LA CREER
 
         // ==========================================================================================
+        // Ajout explicite de l'extension pgvector pour permettre le type vector
+        jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
+
         // 1. Création de la table si elle n'existe pas
         jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int)" // on
-                                                                                                                                                                            // rajoute
-                                                                                                                                                                            // widh
-                                                                                                                                                                            // et
-                                                                                                                                                                            // int
-                                                                                                                                                                            // pour
-                                                                                                                                                                            // effectuer
-                                                                                                                                                                            // des
-                                                                                                                                                                            // recherches
-                                                                                                                                                                            // plus
-                                                                                                                                                                            // efficaces
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_hist vector(24), hsv_hist vector(64), grad_hist vector(16))"
         );
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
@@ -104,6 +99,22 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
             Image img = new Image(name, data); // donc soit en renvoie l'image avec les données du fichier soit un
                                                // tableau vide
+                                               
+            // Recharger les histogrammes
+            try {
+                Object rgbObj = rs.getObject("rgb_hist");
+                if (rgbObj instanceof PGvector) {
+                    img.setRgbHistogram(((PGvector) rgbObj).toArray());
+                }
+                Object hsvObj = rs.getObject("hsv_hist");
+                if (hsvObj instanceof PGvector) {
+                    img.setHsvHistogram(((PGvector) hsvObj).toArray());
+                }
+                Object gradObj = rs.getObject("grad_hist");
+                if (gradObj instanceof PGvector) {
+                    img.setGradientHistogram(((PGvector) gradObj).toArray());
+                }
+            } catch (Exception ignored) { }
 
             // Permet de ne pas recréer un ID pour chaque image car il est déjà
             // dans la BDD
@@ -173,6 +184,33 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                                     e.printStackTrace();
                                 }
                             }
+                        } else {
+                            // C'est ici qu'on gère l'image qui existe déjà !
+                            try {
+                                byte[] data = Files.readAllBytes(file);
+                                Image existingImg = images.values().stream()
+                                    .filter(img -> img.getName().equals(filename))
+                                    .findFirst().get();
+
+                                // Nouveau : recalculer et mettre à jour les histogrammes (Besoin 3)
+                                float[] newRgb = BoofCVEvaluator.getRGBHistogram(data);
+                                float[] newHsv = BoofCVEvaluator.getHSVHistogram(data);
+                                float[] newGrad = BoofCVEvaluator.getGradientHistogram(data);
+
+                                // Mettre à jour la base de données (taille et vecteurs)
+                                jdbcTemplate.update("UPDATE images SET size = ?, rgb_hist = ?, hsv_hist = ?, grad_hist = ? WHERE id = ?", 
+                                        data.length, new PGvector(newRgb), new PGvector(newHsv), new PGvector(newGrad), existingImg.getId());
+
+                                // Mettre à jour l'objet existant en RAM
+                                existingImg.setData(data);
+                                existingImg.setRgbHistogram(newRgb);
+                                existingImg.setHsvHistogram(newHsv);
+                                existingImg.setGradientHistogram(newGrad);
+                                
+                                System.out.println("Image mise à jour lors de l'indexation : " + filename + " (ID: " + existingImg.getId() + ")");
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
                         }
                     });
         } catch (IOException e) {
@@ -209,12 +247,21 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             e.printStackTrace(); // L'image est peut-être corrompue
         }
 
-        String sql = "INSERT INTO images (name, type, size, width, height) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO images (name, type, size, width, height, rgb_hist, hsv_hist, grad_hist) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         // Variables finales pour le thread JDBC
         final int w = width;
         final int h = height;
+        
+        // Calcul des histogrammes BoofCV (Besoin 3) avant l'insertion BDD
+        float[] rgbH = BoofCVEvaluator.getRGBHistogram(img.getData());
+        float[] hsvH = BoofCVEvaluator.getHSVHistogram(img.getData());
+        float[] gradH = BoofCVEvaluator.getGradientHistogram(img.getData());
+        
+        img.setRgbHistogram(rgbH);
+        img.setHsvHistogram(hsvH);
+        img.setGradientHistogram(gradH);
 
         jdbcTemplate.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(sql, new String[] { "id" });
@@ -224,6 +271,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             ps.setLong(3, img.getData().length);
             ps.setInt(4, w);
             ps.setInt(5, h);
+            ps.setObject(6, new PGvector(rgbH));
+            ps.setObject(7, new PGvector(hsvH));
+            ps.setObject(8, new PGvector(gradH));
             return ps;
         }, keyHolder);
 

@@ -31,6 +31,10 @@ public class Image {
     return data;
   }
 
+  public void setData(byte[] data) {
+    this.data = data;
+  }
+
   public java.util.List<String> getKeywords() {
     return keywords;
   }
@@ -54,4 +58,18 @@ public class Image {
   public void setHeight(int height) {
     this.height = height;
   }
+
+  // --- Histogrammes (Besoin 3) ---
+  private float[] rgbHistogram;
+  private float[] hsvHistogram;
+  private float[] gradientHistogram;
+
+  public float[] getRgbHistogram() { return rgbHistogram; }
+  public void setRgbHistogram(float[] rgbHistogram) { this.rgbHistogram = rgbHistogram; }
+
+  public float[] getHsvHistogram() { return hsvHistogram; }
+  public void setHsvHistogram(float[] hsvHistogram) { this.hsvHistogram = hsvHistogram; }
+
+  public float[] getGradientHistogram() { return gradientHistogram; }
+  public void setGradientHistogram(float[] gradientHistogram) { this.gradientHistogram = gradientHistogram; }
 }
