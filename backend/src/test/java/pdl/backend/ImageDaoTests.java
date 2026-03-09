@@ -88,7 +88,7 @@ public class ImageDaoTests {
         List<Image> retrieved = imageDao.retrieveAll();
         
         // Verify that only valid images are in the map (3 lowercase + 1 uppercase = 4)
-        assertEquals(2, retrieved.size(), "Il ne devrait y avoir que 4 images indexées");
+        assertEquals(2, retrieved.size(), "Il ne devrait y avoir que 2 images indexées");
         
         // Assert invalid files are not in the list
         boolean hasTxt = retrieved.stream().anyMatch(img -> img.getName().endsWith(".txt"));
