@@ -166,7 +166,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
                         if (!alreadyIndexed) {
                             String lowerName = filename.toLowerCase();
-                            if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")
+                            if (lowerName.endsWith(".jpeg")
                                     || lowerName.endsWith(".png")) {
                                 try {
                                     byte[] data = Files.readAllBytes(file);

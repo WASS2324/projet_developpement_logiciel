@@ -42,7 +42,7 @@ public class ImageControllerTests {
 	@Test
 	public void getImageShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(0)).thenReturn(Optional.ofNullable(image));
-		when(image.getName()).thenReturn("test.jpg");
+		when(image.getName()).thenReturn("test.jpeg");
 		when(image.getData()).thenReturn(new byte[]{1, 2, 3});
 		this.mockMvc.perform(get("/images/0")).andExpect(status().isOk());
 		verify(imageDAO).retrieve(0);
@@ -56,10 +56,10 @@ public class ImageControllerTests {
 	}
 
 	@Test
-	public void addImageShouldReturnSuccess() throws Exception {
+	public void addImageShouldReturnSuccessJpeg() throws Exception {
 		MockMultipartFile file = new MockMultipartFile(
 				"file",
-				"test.jpg",
+				"test.jpeg",
 				"image/jpeg",
 				"dummy".getBytes()
 		);
@@ -72,6 +72,25 @@ public class ImageControllerTests {
 				.andExpect(status().isCreated());
 
 		verify(imageDAO).create(any(Image.class));
+	}
+
+	@Test
+	public void addImageShouldReturnSuccessPng() throws Exception {
+		MockMultipartFile file = new MockMultipartFile(
+				"file",
+				"test.png",
+				"image/png",
+				"dummy".getBytes()
+		);
+
+		doNothing().when(imageDAO).create(any(Image.class));
+
+		mockMvc.perform(
+						MockMvcRequestBuilders.multipart("/images").file(file)
+				)
+				.andExpect(status().isCreated());
+
+		verify(imageDAO, atLeastOnce()).create(any(Image.class));
 	}
 
 	@Test
