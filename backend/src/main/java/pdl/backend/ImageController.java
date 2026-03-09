@@ -104,7 +104,7 @@ public class ImageController {
     return nodes;
   }
 
-  // Besoin 11 : Récupérer les méta-données d'une image
+  // Récupérer les méta-données d'une image
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
     return imageDao.retrieve(id).map(img -> {
@@ -127,7 +127,7 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-  // Besoin 12 : Ajout d'un mot-clé à une image
+  //  Ajout d'un mot-clé à une image
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
   public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
     if (!imageDao.retrieve(id).isPresent()) {
@@ -149,14 +149,14 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-  // Besoin 14 : Transférer la liste des mots-clés
+  // Transférer la liste des mots-clés
   @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
   public List<String> getAllKeywords() {
     return imageDao.getAllKeywords();
   }
 
-  // Besoin 15 : Rechercher des images par attributs
+  // Rechercher des images par attributs
   @RequestMapping(value = "/images/search", method = RequestMethod.GET, consumes = "application/json", produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> searchImages(@RequestBody ImageSearchRequest request) {
     List<Image> results = imageDao.search(request.getName(), request.getSize(), request.getFormat(),

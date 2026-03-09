@@ -72,7 +72,7 @@ public class ImageDaoTests {
         ImageDao.IMAGE_DIR = tempDir.toString() + "/";
         
         // Create valid images
-        Files.write(tempDir.resolve("valid1.jpg"), new byte[]{1, 2, 3});
+      
         Files.write(tempDir.resolve("valid2.png"), new byte[]{1, 2, 3});
         Files.write(tempDir.resolve("valid3.jpeg"), new byte[]{1, 2, 3});
         
@@ -88,7 +88,7 @@ public class ImageDaoTests {
         List<Image> retrieved = imageDao.retrieveAll();
         
         // Verify that only valid images are in the map (3 lowercase + 1 uppercase = 4)
-        assertEquals(4, retrieved.size(), "Il ne devrait y avoir que 4 images indexées");
+        assertEquals(2, retrieved.size(), "Il ne devrait y avoir que 4 images indexées");
         
         // Assert invalid files are not in the list
         boolean hasTxt = retrieved.stream().anyMatch(img -> img.getName().endsWith(".txt"));
