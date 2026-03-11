@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import com.pgvector.PGvector;
 
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
@@ -52,8 +53,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         } catch (Exception e) {
             System.err.println("⚠️ Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
-        jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int)" // on
+       jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18))" // on
                                                                                                                                                                             // rajoute
                                                                                                                                                                             // widh
                                                                                                                                                                             // et
@@ -220,7 +221,17 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             e.printStackTrace(); // L'image est peut-être corrompue
         }
 
-        String sql = "INSERT INTO images (name, type, size, width, height) VALUES (?, ?, ?, ?, ?)";
+        // Extraction des descripteurs avec BoofCV
+        float[] rgb = BoofCVEvaluator.getRGBHistogram(img.getData());
+        float[] hsv = BoofCVEvaluator.getHSVHistogram(img.getData());
+        float[] grad = BoofCVEvaluator.getGradientHistogram(img.getData());
+
+        if (rgb.length == 0 || hsv.length == 0 || grad.length == 0) {
+            System.err.println("⚠️ Fichier ignoré car ce n'est pas une image lisible : " + img.getName());
+            return; // On annule l'insertion dans la base pour ce mauvais fichier
+        }
+
+        String sql = "INSERT INTO images (name, type, size, width, height, rgb_desc, hsv_desc, grad_desc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         // Variables finales pour le thread JDBC
@@ -235,6 +246,9 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             ps.setLong(3, img.getData().length);
             ps.setInt(4, w);
             ps.setInt(5, h);
+            ps.setObject(6, new PGvector(rgb));
+            ps.setObject(7, new PGvector(hsv));
+            ps.setObject(8, new PGvector(grad));
             return ps;
         }, keyHolder);
 
@@ -338,5 +352,22 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             }
             return true;
         }).collect(Collectors.toList());
+    }
+    // Ajout de la méthode pour rechercher les images similaires (Besoin 4)
+    public List<Map<String, Object>> getSimilarImages(long id, int limit, String descriptorType) {
+        String column;
+        switch(descriptorType.toLowerCase()) {
+            case "rgb": column = "rgb_desc"; break;
+            case "hsv": column = "hsv_desc"; break;
+            case "gradient": column = "grad_desc"; break;
+            default: throw new IllegalArgumentException("Descripteur inconnu");
+        }
+
+        // L'opérateur <-> de pgvector calcule la distance mathématique la plus courte
+        String sql = "SELECT id, " + column + " <-> (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
+                     "FROM images WHERE id != ? " +
+                     "ORDER BY distance ASC LIMIT ?";
+
+        return jdbcTemplate.queryForList(sql, id, id, limit);
     }
 }

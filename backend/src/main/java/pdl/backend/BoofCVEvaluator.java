@@ -5,6 +5,8 @@ import boofcv.alg.filter.derivative.DerivativeType;
 import boofcv.alg.filter.derivative.GImageDerivativeOps;
 import boofcv.io.image.ConvertBufferedImage;
 import boofcv.struct.image.GrayF32;
+import boofcv.struct.image.GrayS16;
+import boofcv.struct.image.GrayU8;
 import boofcv.struct.image.Planar;
 
 import javax.imageio.ImageIO;
@@ -15,35 +17,35 @@ import java.io.IOException;
 public class BoofCVEvaluator {
 
     /**
-     * Calcule l'histogramme RGB (3D) depuis le tableau d'octets de l'image.
-     * Pour simplifier, on peut aplatir en 1D concaténé ([R, G, B]).
+     * Besoin 3.3 : Histogramme 3D RGB de l'image
+     * 8 bacs (bins) par couleur = 8 * 8 * 8 = 512 dimensions
      */
     public static float[] getRGBHistogram(byte[] imageData) {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
             
-            Planar<GrayF32> planar = ConvertBufferedImage.convertFrom(bimg, true, boofcv.struct.image.ImageType.pl(3, GrayF32.class));
+            // On utilise Planar<GrayU8> comme vu dans ton cours pour manipuler les pixels [0-255]
+            Planar<GrayU8> planar = ConvertBufferedImage.convertFromPlanar(bimg, null, true, GrayU8.class);
             
-            // Un histogramme simple à 8 bins par canal
             int bins = 8;
-            float[] hist = new float[bins * 3];
+            float[] hist = new float[bins * bins * bins]; // Tableau de 512 cases
             
-            int width = planar.width;
-            int height = planar.height;
-            
-            for (int y = 0; y < height; y++) {
-                for (int x = 0; x < width; x++) {
-                    float r = planar.getBand(0).unsafe_get(x, y);
-                    float g = planar.getBand(1).unsafe_get(x, y);
-                    float b = planar.getBand(2).unsafe_get(x, y);
+            for (int y = 0; y < planar.height; y++) {
+                for (int x = 0; x < planar.width; x++) {
+                    int r = planar.getBand(0).unsafe_get(x, y);
+                    int g = planar.getBand(1).unsafe_get(x, y);
+                    int b = planar.getBand(2).unsafe_get(x, y);
                     
-                    hist[(int)(r / 256.0 * bins)]++;
-                    hist[bins + (int)(g / 256.0 * bins)]++;
-                    hist[bins * 2 + (int)(b / 256.0 * bins)]++;
+                    // Trouver dans quel "bac" (de 0 à 7) tombe chaque couleur
+                    int bR = (r * bins) / 256;
+                    int bG = (g * bins) / 256;
+                    int bB = (b * bins) / 256;
+                    
+                    // Calcul de l'index 3D aplati en 1D
+                    hist[bR * bins * bins + bG * bins + bB]++;
                 }
             }
-            
             return normalize(hist);
         } catch (IOException e) {
             e.printStackTrace();
@@ -52,35 +54,38 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Calcule l'histogramme HSV (Teinte/Saturation).
+     * Besoin 3.2 : Histogramme 2D Teinte/Saturation (HSV)
+     * 8 bacs pour la teinte * 8 bacs pour la saturation = 64 dimensions
      */
     public static float[] getHSVHistogram(byte[] imageData) {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
             
+            // BoofCV a besoin de F32 (Float) pour faire la conversion RGB -> HSV précisément
             Planar<GrayF32> rgb = ConvertBufferedImage.convertFrom(bimg, true, boofcv.struct.image.ImageType.pl(3, GrayF32.class));
             Planar<GrayF32> hsv = rgb.createNew(rgb.width, rgb.height);
             ColorHsv.rgbToHsv(rgb, hsv);
             
             int binsH = 8;
             int binsS = 8;
-            float[] hist = new float[binsH * binsS];
+            float[] hist = new float[binsH * binsS]; // Tableau de 64 cases
             
             for (int y = 0; y < hsv.height; y++) {
                 for (int x = 0; x < hsv.width; x++) {
-                    float h = hsv.getBand(0).unsafe_get(x, y); // 0 à 2*PI
-                    float s = hsv.getBand(1).unsafe_get(x, y); // 0 à 1
+                    float h = hsv.getBand(0).unsafe_get(x, y); // Teinte entre 0 et 2*PI
+                    float s = hsv.getBand(1).unsafe_get(x, y); // Saturation entre 0 et 1
                     
                     int bH = (int) ((h / (2 * Math.PI)) * binsH);
                     int bS = (int) (s * binsS);
+                    
                     if (bH >= binsH) bH = binsH - 1;
                     if (bS >= binsS) bS = binsS - 1;
                     
+                    // Index 2D aplati
                     hist[bH * binsS + bS]++;
                 }
             }
-            
             return normalize(hist);
         } catch (IOException e) {
             e.printStackTrace();
@@ -89,38 +94,50 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Calcule l'histogramme des gradients orientés pour la luminance (niveau de gris)
+     * Besoin 3.1 : Histogramme des orientations du gradient
+     * Sur 180 degrés, pondéré par la norme (Comme vu en TP !)
      */
     public static float[] getGradientHistogram(byte[] imageData) {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
             
-            GrayF32 gray = ConvertBufferedImage.convertFromSingle(bimg, null, GrayF32.class);
+            // Convertir en image noir et blanc (GrayU8)
+            GrayU8 gray = ConvertBufferedImage.convertFromSingle(bimg, null, GrayU8.class);
             
-            GrayF32 derivX = gray.createNew(gray.width, gray.height);
-            GrayF32 derivY = gray.createNew(gray.width, gray.height);
+            // Utiliser GrayS16 pour les dérivées (car un gradient peut être négatif !) - vu en cours
+            GrayS16 derivX = new GrayS16(gray.width, gray.height);
+            GrayS16 derivY = new GrayS16(gray.width, gray.height);
             
-            GImageDerivativeOps.gradient(DerivativeType.SOBEL, gray, derivX, derivY, null);
+            // Calcul du filtre de Sobel
+            GImageDerivativeOps.gradient(DerivativeType.SOBEL, gray, derivX, derivY, boofcv.struct.border.BorderType.EXTENDED);
 
-            int bins = 16;
-            float[] hist = new float[bins];
+            int bins = 18; // 18 bacs (soit 10 degrés par bac pour faire 180)
+            float[] hist = new float[bins]; // Tableau de 18 cases
             
             for (int y = 0; y < gray.height; y++) {
                 for (int x = 0; x < gray.width; x++) {
-                    float dx = derivX.unsafe_get(x, y);
-                    float dy = derivY.unsafe_get(x, y);
+                    int dx = derivX.unsafe_get(x, y);
+                    int dy = derivY.unsafe_get(x, y);
                     
-                    double angle = Math.atan2(dy, dx) + Math.PI; // 0 à 2*PI
+                    // Calcul de l'orientation entre -PI et PI
+                    double angle = Math.atan2(dy, dx);
+                    
+                    // Ramener l'angle entre 0 et PI (180 degrés) comme demandé en cours
+                    if (angle < 0) {
+                        angle += Math.PI;
+                    }
+                    
+                    // Calcul de la norme du gradient (la force du contour)
                     double magnitude = Math.sqrt(dx * dx + dy * dy);
                     
-                    int b = (int) ((angle / (2 * Math.PI)) * bins);
+                    int b = (int) ((angle / Math.PI) * bins);
                     if (b >= bins) b = bins - 1;
                     
+                    // PONDÉRATION : On ajoute la norme, pas juste "1" !
                     hist[b] += magnitude;
                 }
             }
-            
             return normalize(hist);
         } catch (IOException e) {
             e.printStackTrace();
@@ -128,6 +145,7 @@ public class BoofCVEvaluator {
         }
     }
 
+    // Transforme le tableau pour que la somme totale fasse 1 (pourcentage)
     private static float[] normalize(float[] hist) {
         float sum = 0;
         for (float v : hist) sum += v;
