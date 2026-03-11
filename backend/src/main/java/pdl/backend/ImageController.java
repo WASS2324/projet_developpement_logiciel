@@ -165,4 +165,51 @@ public class ImageController {
     results.forEach(img -> nodes.add(img.getId()));
     return ResponseEntity.ok(nodes);
   }
+
+// ==========================================================================================
+  // Besoin 10 : Transférer la liste des images les plus similaires à une image donnée
+  // ==========================================================================================
+  @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  public ResponseEntity<?> getSimilarImages(
+          @PathVariable long id,
+          @RequestParam(name = "number", defaultValue = "5") int number,
+          @RequestParam(name = "descriptor") String descriptor) {
+
+    // Gestion de l'erreur 404 : on vérifie que l'image demandée existe bien dans la base de données
+    if (!imageDao.retrieve(id).isPresent()) {
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+
+    // Gestion de l'erreur 400 : on vérifie que le descripteur demandé fait partie des 3 disponibles
+    String descLower = descriptor.toLowerCase();
+    if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient")) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    }
+
+    try {
+        // On demande à notre Dao de lancer la recherche mathématique avec pgvector
+        // (J'utilise java.util.Map et java.util.List complets ici pour t'éviter d'avoir à rajouter des imports en haut du fichier)
+        java.util.List<java.util.Map<String, Object>> similarImages = imageDao.getSimilarImages(id, number, descriptor);
+        
+        // On construit le résultat au format JSON attendu (un tableau d'objets avec id et score)
+        ArrayNode nodes = mapper.createArrayNode();
+        for (java.util.Map<String, Object> row : similarImages) {
+            com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+            
+            // On récupère l'ID
+            obj.put("id", ((Number) row.get("id")).longValue());
+            
+            // On récupère la "distance" calculée par PostgreSQL (qui est notre score de similarité)
+            obj.put("score", ((Number) row.get("distance")).doubleValue()); 
+        }
+        
+        // 200 OK : La requête s'est bien passée, on renvoie la liste
+        return ResponseEntity.ok(nodes);
+        
+    } catch (Exception e) {
+        e.printStackTrace();
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
 }
