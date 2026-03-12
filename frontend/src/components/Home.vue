@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
   import axios from 'axios';
 
   interface Image {
@@ -14,6 +14,16 @@ import { ref, computed } from 'vue';
   const fileInputRef = ref<HTMLInputElement | null>(null);
   const uploadMessage = ref<string>('');
   const searchQuery = ref<string>('');
+
+  const similarImages = ref<{id: number, score: number}[]>([]);
+  const simCount = ref<number>(5);
+  const simDescriptor = ref<string>('rgb');
+  const simError = ref<string>('');
+
+  watch(selectedId, () => {
+    similarImages.value = [];
+    simError.value = '';
+  });
 
   const filteredImages = computed(() => {
     if (!searchQuery.value) return images.value;
@@ -86,6 +96,25 @@ import { ref, computed } from 'vue';
     }
   };
 
+  const fetchSimilarImages = async () => {
+    if (!selectedId.value) return;
+    try {
+      similarImages.value = [];
+      simError.value = '';
+      const response = await axios.get(`/images/${selectedId.value}/similar?number=${simCount.value}&descriptor=${simDescriptor.value}`);
+      if (response.status === 200) {
+        similarImages.value = response.data;
+      }
+    } catch (error: any) {
+      if (error.response?.status === 400) {
+        simError.value = 'Erreur : Descripteur invalide.';
+      } else {
+        simError.value = 'Erreur lors de la recherche d\'images similaires.';
+      }
+      console.error('Erreur similarité:', error);
+    }
+  };
+
   // Appel initial pour charger les images
   fetchImages();
 </script>
@@ -133,7 +162,38 @@ import { ref, computed } from 'vue';
         <h3>Image sélectionnée :</h3>
         <button @click="deleteImage" class="delete-btn">Supprimer l'image</button>
         <br/><br/>
-        <img :src="`http://localhost:8080/images/${selectedId}`" alt="Image sélectionnée" />
+        <img :src="`/images/${selectedId}`" alt="Image sélectionnée" style="max-width: 500px;" />
+        
+        <div class="similarity-section">
+          <h3>Rechercher des images similaires</h3>
+          <div class="sim-controls">
+            <label>
+              Nombre :
+              <input type="number" v-model.number="simCount" min="1" max="50" style="width: 60px;" />
+            </label>
+            <label>
+              Descripteur :
+              <select v-model="simDescriptor">
+                <option value="rgb">RGB 3D</option>
+                <option value="hsv">Teinte/Saturation 2D</option>
+                <option value="gradient">Gradient 1D</option>
+              </select>
+            </label>
+            <button @click="fetchSimilarImages">Chercher</button>
+          </div>
+          <p v-if="simError" class="error-msg">{{ simError }}</p>
+          
+          <div v-if="similarImages.length > 0" class="sim-results">
+            <h4>Résultats :</h4>
+            <div class="sim-grid">
+              <div v-for="sim in similarImages" :key="sim.id" class="sim-item">
+                <img :src="`/images/${sim.id}`" :alt="`Image ${sim.id}`" />
+                <p>ID: {{ sim.id }}</p>
+                <p>Score: {{ sim.score.toFixed(2) }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -166,5 +226,58 @@ import { ref, computed } from 'vue';
 
 .delete-btn:hover {
   background-color: #ff7875;
+}
+
+.similarity-section {
+  margin-top: 30px;
+  padding: 20px;
+  background-color: transparent;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.sim-controls {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.sim-grid {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.sim-item {
+  background: transparent;
+  border: 1px solid rgba(136, 136, 136, 0.2);
+  padding: 15px;
+  text-align: center;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.sim-item p {
+  color: inherit;
+}
+
+input, select {
+  background-color: transparent;
+  color: inherit;
+  border: 1px solid rgba(136, 136, 136, 0.4);
+  padding: 8px;
+  border-radius: 4px;
+}
+
+select option {
+  background-color: #242424;
+  color: white;
+}
+
+.sim-item img {
+  max-width: 200px;
+  max-height: 200px;
+  object-fit: contain;
+  margin-bottom: 10px;
 }
 </style>
