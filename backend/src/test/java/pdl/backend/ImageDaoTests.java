@@ -11,9 +11,13 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.support.KeyHolder;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.*;
@@ -66,20 +70,31 @@ public class ImageDaoTests {
         assertTrue(exception.getMessage().contains("Le dossier images n'existe pas"));
     }
 
+    /**
+     * Creates real image bytes for the given format ("png" or "jpeg") so that
+     * BoofCVEvaluator can successfully read them and compute descriptors.
+     */
+    private byte[] createImageBytes(String format) throws Exception {
+        BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        img.setRGB(0, 0, Color.RED.getRGB());
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(img, format, baos);
+        return baos.toByteArray();
+    }
+
     @Test
     public void testOnlyValidImagesAreIndexed(@TempDir Path tempDir) throws Exception {
         // Given a temporary folder with mixed file types
         ImageDao.IMAGE_DIR = tempDir.toString() + "/";
-        
-        // Create valid images
-      
-        Files.write(tempDir.resolve("valid2.png"), new byte[]{1, 2, 3});
-        Files.write(tempDir.resolve("valid3.jpeg"), new byte[]{1, 2, 3});
-        
+
+        // Create valid images using real image bytes so BoofCVEvaluator can parse them
+        Files.write(tempDir.resolve("valid2.png"), createImageBytes("png"));
+        Files.write(tempDir.resolve("valid3.jpeg"), createImageBytes("jpeg"));
+
         // Create invalid files
         Files.write(tempDir.resolve("invalid1.txt"), "This is a text file".getBytes());
         Files.write(tempDir.resolve("invalid2.pdf"), "Fake PDF".getBytes());
-        Files.write(tempDir.resolve("test.JPG"), new byte[]{1, 2, 3});
+        Files.write(tempDir.resolve("test.JPG"), createImageBytes("jpeg"));
         
         // Execute initialization
         imageDao.afterPropertiesSet();
