@@ -1,123 +1,177 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
-  import axios from 'axios';
+import { ref, watch } from 'vue';
+import axios from 'axios';
 
-  interface Image {
-    id: number;
-    name: string;
-    keywords?: string[];
+interface Image {
+  id: number;
+  name: string;
+  keywords?: string[];
+}
+
+const searchById = ref(true);
+const searchByName = ref(true);
+const searchByKeyword = ref(true);
+
+const images = ref<Image[]>([]);
+const selectedId = ref<number | null>(null);
+const selectedFile = ref<File | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const uploadMessage = ref<string>('');
+const searchQuery = ref<string>('');
+
+const similarImages = ref<{id: number, score: number}[]>([]);
+const simCount = ref<number>(5);
+const simDescriptor = ref<string>('rgb');
+const simError = ref<string>('');
+
+const newKeyword = ref<string>('');
+const keywordMessage = ref<string>('');
+const selectedImageKeywords = ref<string[]>([]);
+
+const fetchImages = async () => {
+  try {
+    const response = await axios.get('/images');
+    if (response.status === 200) {
+      images.value = response.data;
+    }
+  } catch (error) {
+    console.error('Erreur lors de la récupération des images:', error);
   }
+};
 
-  const images = ref<Image[]>([]);
-  const selectedId = ref<number | null>(null);
-  const selectedFile = ref<File | null>(null);
-  const fileInputRef = ref<HTMLInputElement | null>(null);
-  const uploadMessage = ref<string>('');
-  const searchQuery = ref<string>('');
+const refreshKeywords = async () => {
+  await fetchImages();
+  const updated = images.value.find(img => img.id === selectedId.value);
+  selectedImageKeywords.value = updated?.keywords ?? [];
+};
 
-  const similarImages = ref<{id: number, score: number}[]>([]);
-  const simCount = ref<number>(5);
-  const simDescriptor = ref<string>('rgb');
-  const simError = ref<string>('');
+watch(selectedId, (newId) => {
+  similarImages.value = [];
+  simError.value = '';
+  keywordMessage.value = '';
+  newKeyword.value = '';
+  if (newId) {
+    const img = images.value.find(i => i.id === newId);
+    selectedImageKeywords.value = img?.keywords ?? [];
+  } else {
+    selectedImageKeywords.value = [];
+  }
+});
 
-  watch(selectedId, () => {
+const handleFileChange = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  selectedFile.value = target.files?.[0] || null;
+};
+
+const uploadImage = async () => {
+  if (!selectedFile.value) return;
+  const formData = new FormData();
+  formData.append('file', selectedFile.value);
+  try {
+    const response = await axios.post('/images', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    if (response.status === 201 || response.status === 200) {
+      uploadMessage.value = 'Image uploadée avec succès !';
+      fetchImages();
+      selectedFile.value = null;
+      if (fileInputRef.value) fileInputRef.value.value = '';
+    }
+  } catch (error: any) {
+    if (error.response?.status === 415) {
+      uploadMessage.value = 'Erreur : Seules les images JPEG et PNG sont acceptées.';
+    } else {
+      uploadMessage.value = "Erreur lors de l'upload de l'image.";
+    }
+  }
+};
+
+const deleteImage = async () => {
+  if (!selectedId.value) return;
+  try {
+    const response = await axios.delete(`/images/${selectedId.value}`);
+    if (response.status === 204 || response.status === 200) {
+      uploadMessage.value = 'Image supprimée avec succès !';
+      selectedId.value = null;
+      fetchImages();
+    }
+  } catch (error) {
+    uploadMessage.value = "Erreur lors de la suppression de l'image.";
+  }
+};
+
+const searchImages = async () => {
+  if (!searchQuery.value.trim()) {
+    fetchImages();
+    return;
+  }
+  try {
+    const response = await axios.post('/images/search', {
+      query: searchQuery.value,
+      searchId: searchById.value,
+      searchName: searchByName.value,
+      searchKeyword: searchByKeyword.value,
+    });
+    if (response.status === 200) {
+      const ids: number[] = response.data;
+      const allLoaded = images.value;
+      images.value = ids.map(id => allLoaded.find(img => img.id === id) ?? { id, name: `Image ${id}` });
+    }
+  } catch (error) {
+    console.error('Erreur recherche :', error);
+  }
+};
+
+const addKeyword = async () => {
+  if (!selectedId.value || !newKeyword.value.trim()) return;
+  try {
+    await axios.put(`/images/${selectedId.value}/keywords`, null, {
+      params: { tag: newKeyword.value.trim() }
+    });
+    newKeyword.value = '';
+    keywordMessage.value = '';
+    await refreshKeywords();
+  } catch (error) {
+    keywordMessage.value = "Erreur lors de l'ajout du mot-clé.";
+  }
+};
+
+const removeKeyword = async (tag: string) => {
+  if (!selectedId.value) return;
+  try {
+    await axios.delete(`/images/${selectedId.value}/keywords`, {
+      params: { tag }
+    });
+    keywordMessage.value = '';
+    await refreshKeywords();
+  } catch (error) {
+    keywordMessage.value = 'Erreur lors de la suppression du mot-clé.';
+  }
+};
+
+const fetchSimilarImages = async () => {
+  if (!selectedId.value) return;
+  try {
     similarImages.value = [];
     simError.value = '';
-  });
-
-  const filteredImages = computed(() => {
-    if (!searchQuery.value) return images.value;
-    const query = searchQuery.value.toLowerCase();
-    return images.value.filter(img => {
-      const matchName = img.name.toLowerCase().includes(query);
-      const matchId = img.id.toString().includes(query);
-      const matchKeyword = img.keywords && img.keywords.some(k => k.toLowerCase().includes(query));
-      return matchName || matchId || matchKeyword;
-    });
-  });
-
-  const fetchImages = async () => {
-    try {
-      const response = await axios.get('/images');
-      if (response.status === 200) {
-        images.value = response.data;
-      }
-    } catch (error) {
-      console.error('Erreur lors de la récupération des images:', error);
+    const response = await axios.get(
+      `/images/${selectedId.value}/similar?number=${simCount.value}&descriptor=${simDescriptor.value}`
+    );
+    if (response.status === 200) {
+      similarImages.value = response.data;
     }
-  };
-
-  const handleFileChange = (event: Event) => {
-    const target = event.target as HTMLInputElement;
-    selectedFile.value = target.files?.[0] || null;
-  };
-
-  const uploadImage = async () => {
-    if (!selectedFile.value) return;
-
-    const formData = new FormData();
-    formData.append('file', selectedFile.value);
-
-    try {
-      const response = await axios.post('/images', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      if (response.status === 201 || response.status === 200) {
-        uploadMessage.value = 'Image uploadée avec succès !';
-        fetchImages(); // Actualiser la liste
-        selectedFile.value = null;
-        if (fileInputRef.value) fileInputRef.value.value = '';
-      }
-    } catch (error: any) {
-      if (error.response?.status === 415) {
-        uploadMessage.value = 'Erreur : Seules les images JPEG et PNG sont acceptées.';
-      } else {
-        uploadMessage.value = 'Erreur lors de l\'upload de l\'image.';
-      }
-      console.error('Erreur upload:', error);
+  } catch (error: any) {
+    if (error.response?.status === 400) {
+      simError.value = 'Erreur : Descripteur invalide.';
+    } else {
+      simError.value = "Erreur lors de la recherche d'images similaires.";
     }
-  };
+  }
+};
 
-  const deleteImage = async () => {
-    if (!selectedId.value) return;
-
-    try {
-      const response = await axios.delete(`/images/${selectedId.value}`);
-      if (response.status === 204 || response.status === 200) {
-        uploadMessage.value = 'Image supprimée avec succès !';
-        selectedId.value = null;
-        fetchImages();
-      }
-    } catch (error) {
-      console.error('Erreur lors de la suppression:', error);
-      uploadMessage.value = 'Erreur lors de la suppression de l\'image.';
-    }
-  };
-
-  const fetchSimilarImages = async () => {
-    if (!selectedId.value) return;
-    try {
-      similarImages.value = [];
-      simError.value = '';
-      const response = await axios.get(`/images/${selectedId.value}/similar?number=${simCount.value}&descriptor=${simDescriptor.value}`);
-      if (response.status === 200) {
-        similarImages.value = response.data;
-      }
-    } catch (error: any) {
-      if (error.response?.status === 400) {
-        simError.value = 'Erreur : Descripteur invalide.';
-      } else {
-        simError.value = 'Erreur lors de la recherche d\'images similaires.';
-      }
-      console.error('Erreur similarité:', error);
-    }
-  };
-
-  // Appel initial pour charger les images
-  fetchImages();
+fetchImages();
 </script>
+
 <template>
   <div id="app">
 
@@ -144,16 +198,27 @@ import { ref, computed, watch } from 'vue';
     <div class="gallery-container">
       <h2>Available images :</h2>
       <div class="search-group">
-        <input 
-          type="text" 
-          v-model="searchQuery" 
-          placeholder="Rechercher par nom, ID ou mot-clé..." 
+        <input
+          type="text"
+          v-model="searchQuery"
+          placeholder="Rechercher..."
           class="search-input"
+          @keyup.enter="searchImages"
         />
+        <div class="search-options">
+          <label><input type="checkbox" v-model="searchById"> ID</label>
+          <label><input type="checkbox" v-model="searchByName"> Nom</label>
+          <label><input type="checkbox" v-model="searchByKeyword"> Keyword</label>
+        </div>
+        <button @click="searchImages">Rechercher</button>
+        <button @click="() => { searchQuery = ''; fetchImages(); }" class="reset-btn">
+          Réinitialiser
+        </button>
       </div>
+
       <select v-model="selectedId">
         <option :value="null" disabled>Choisir une image</option>
-        <option v-for="image in filteredImages" :key="image.id" :value="image.id">
+        <option v-for="image in images" :key="image.id" :value="image.id">
           {{ image.name }} (ID: {{ image.id }})
         </option>
       </select>
@@ -163,7 +228,37 @@ import { ref, computed, watch } from 'vue';
         <button @click="deleteImage" class="delete-btn">Supprimer l'image</button>
         <br/><br/>
         <img :src="`/images/${selectedId}`" alt="Image sélectionnée" style="max-width: 500px;" />
-        
+
+        <!-- Section Mots-clés -->
+        <div class="keywords-section">
+          <h3>Mots-clés</h3>
+
+          <div class="keywords-list" v-if="selectedImageKeywords.length > 0">
+            <span
+              v-for="kw in selectedImageKeywords"
+              :key="kw"
+              class="keyword-tag"
+              @click="removeKeyword(kw)"
+              title="Cliquer pour supprimer"
+            >
+              {{ kw }}<span class="remove-x">✕</span>
+            </span>
+          </div>
+          <p v-else class="no-keywords">Aucun mot-clé pour cette image.</p>
+
+          <div class="keyword-add">
+            <input
+              type="text"
+              v-model="newKeyword"
+              placeholder="Nouveau mot-clé..."
+              @keyup.enter="addKeyword"
+            />
+            <button @click="addKeyword" :disabled="!newKeyword.trim()">Ajouter</button>
+          </div>
+          <p v-if="keywordMessage" class="error-msg">{{ keywordMessage }}</p>
+        </div>
+
+        <!-- Section Similarité -->
         <div class="similarity-section">
           <h3>Rechercher des images similaires</h3>
           <div class="sim-controls">
@@ -182,7 +277,7 @@ import { ref, computed, watch } from 'vue';
             <button @click="fetchSimilarImages">Chercher</button>
           </div>
           <p v-if="simError" class="error-msg">{{ simError }}</p>
-          
+
           <div v-if="similarImages.length > 0" class="sim-results">
             <h4>Résultats :</h4>
             <div class="sim-grid">
@@ -200,19 +295,26 @@ import { ref, computed, watch } from 'vue';
 </template>
 
 <style scoped>
-.success-msg {
-  color: green;
-}
-
-.error-msg {
-  color: red;
-}
+.success-msg { color: green; }
+.error-msg { color: red; }
 
 .search-input {
   width: 100%;
   padding: 8px;
   margin-bottom: 10px;
   box-sizing: border-box;
+}
+
+.search-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.search-options {
+  display: flex;
+  gap: 12px;
 }
 
 .delete-btn {
@@ -223,11 +325,88 @@ import { ref, computed, watch } from 'vue';
   cursor: pointer;
   border-radius: 4px;
 }
+.delete-btn:hover { background-color: #ff7875; }
 
-.delete-btn:hover {
-  background-color: #ff7875;
+.reset-btn {
+  background-color: transparent;
+  border: 1px solid rgba(136,136,136,0.4);
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: inherit;
 }
 
+/* ===== Keywords ===== */
+.keywords-section {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border: 1px solid rgba(136,136,136,0.2);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.keywords-section h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+.keywords-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.keyword-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: rgba(99, 179, 237, 0.12);
+  border: 1px solid rgba(99, 179, 237, 0.35);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s;
+  user-select: none;
+}
+
+.keyword-tag:hover {
+  background-color: rgba(255, 77, 79, 0.18);
+  border-color: rgba(255, 77, 79, 0.45);
+}
+
+.remove-x {
+  font-size: 0.7rem;
+  opacity: 0.5;
+  transition: opacity 0.18s, color 0.18s;
+}
+
+.keyword-tag:hover .remove-x {
+  opacity: 1;
+  color: #ff4d4f;
+}
+
+.no-keywords {
+  color: rgba(136,136,136,0.65);
+  font-style: italic;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+
+.keyword-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.keyword-add input {
+  flex: 1;
+  padding: 6px 10px;
+}
+
+/* ===== Similarité ===== */
 .similarity-section {
   margin-top: 30px;
   padding: 20px;
@@ -248,30 +427,14 @@ import { ref, computed, watch } from 'vue';
   gap: 20px;
   flex-wrap: wrap;
 }
+
 .sim-item {
   background: transparent;
-  border: 1px solid rgba(136, 136, 136, 0.2);
+  border: 1px solid rgba(136,136,136,0.2);
   padding: 15px;
   text-align: center;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.sim-item p {
-  color: inherit;
-}
-
-input, select {
-  background-color: transparent;
-  color: inherit;
-  border: 1px solid rgba(136, 136, 136, 0.4);
-  padding: 8px;
-  border-radius: 4px;
-}
-
-select option {
-  background-color: #242424;
-  color: white;
 }
 
 .sim-item img {
@@ -279,5 +442,18 @@ select option {
   max-height: 200px;
   object-fit: contain;
   margin-bottom: 10px;
+}
+
+input, select {
+  background-color: transparent;
+  color: inherit;
+  border: 1px solid rgba(136,136,136,0.4);
+  padding: 8px;
+  border-radius: 4px;
+}
+
+select option {
+  background-color: #242424;
+  color: white;
 }
 </style>

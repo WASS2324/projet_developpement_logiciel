@@ -24,25 +24,23 @@ public class BoofCVEvaluator {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
-            
-            // On utilise Planar<GrayU8> comme vu dans ton cours pour manipuler les pixels [0-255]
+
             Planar<GrayU8> planar = ConvertBufferedImage.convertFromPlanar(bimg, null, true, GrayU8.class);
-            
+
             int bins = 8;
-            float[] hist = new float[bins * bins * bins]; // Tableau de 512 cases
-            
+            float[] hist = new float[bins * bins * bins]; // 512 cases
+
             for (int y = 0; y < planar.height; y++) {
                 for (int x = 0; x < planar.width; x++) {
                     int r = planar.getBand(0).unsafe_get(x, y);
                     int g = planar.getBand(1).unsafe_get(x, y);
                     int b = planar.getBand(2).unsafe_get(x, y);
-                    
-                    // Trouver dans quel "bac" (de 0 à 7) tombe chaque couleur
-                    int bR = (r * bins) / 256;
-                    int bG = (g * bins) / 256;
-                    int bB = (b * bins) / 256;
-                    
-                    // Calcul de l'index 3D aplati en 1D
+
+                    // CORRIGÉ : Math.min pour éviter tout débordement hors [0, bins-1]
+                    int bR = Math.min((r * bins) / 256, bins - 1);
+                    int bG = Math.min((g * bins) / 256, bins - 1);
+                    int bB = Math.min((b * bins) / 256, bins - 1);
+
                     hist[bR * bins * bins + bG * bins + bB]++;
                 }
             }
@@ -61,28 +59,27 @@ public class BoofCVEvaluator {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
-            
-            // BoofCV a besoin de F32 (Float) pour faire la conversion RGB -> HSV précisément
+
             Planar<GrayF32> rgb = ConvertBufferedImage.convertFrom(bimg, true, boofcv.struct.image.ImageType.pl(3, GrayF32.class));
             Planar<GrayF32> hsv = rgb.createNew(rgb.width, rgb.height);
             ColorHsv.rgbToHsv(rgb, hsv);
-            
+
             int binsH = 8;
             int binsS = 8;
-            float[] hist = new float[binsH * binsS]; // Tableau de 64 cases
-            
+            float[] hist = new float[binsH * binsS]; // 64 cases
+
             for (int y = 0; y < hsv.height; y++) {
                 for (int x = 0; x < hsv.width; x++) {
-                    float h = hsv.getBand(0).unsafe_get(x, y); // Teinte entre 0 et 2*PI
-                    float s = hsv.getBand(1).unsafe_get(x, y); // Saturation entre 0 et 1
-                    
+                    float h = hsv.getBand(0).unsafe_get(x, y); // Teinte : 0 à 2*PI
+                    float s = hsv.getBand(1).unsafe_get(x, y); // Saturation : 0 à 1
+
                     int bH = (int) ((h / (2 * Math.PI)) * binsH);
                     int bS = (int) (s * binsS);
-                    
+
+                    // Clamp (inchangé, déjà correct)
                     if (bH >= binsH) bH = binsH - 1;
                     if (bS >= binsS) bS = binsS - 1;
-                    
-                    // Index 2D aplati
+
                     hist[bH * binsS + bS]++;
                 }
             }
@@ -95,46 +92,40 @@ public class BoofCVEvaluator {
 
     /**
      * Besoin 3.1 : Histogramme des orientations du gradient
-     * Sur 180 degrés, pondéré par la norme (Comme vu en TP !)
+     * Sur 180 degrés, pondéré par la norme
      */
     public static float[] getGradientHistogram(byte[] imageData) {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) return new float[0];
-            
-            // Convertir en image noir et blanc (GrayU8)
+
             GrayU8 gray = ConvertBufferedImage.convertFromSingle(bimg, null, GrayU8.class);
-            
-            // Utiliser GrayS16 pour les dérivées (car un gradient peut être négatif !) - vu en cours
+
             GrayS16 derivX = new GrayS16(gray.width, gray.height);
             GrayS16 derivY = new GrayS16(gray.width, gray.height);
-            
-            // Calcul du filtre de Sobel
+
             GImageDerivativeOps.gradient(DerivativeType.SOBEL, gray, derivX, derivY, boofcv.struct.border.BorderType.EXTENDED);
 
-            int bins = 18; // 18 bacs (soit 10 degrés par bac pour faire 180)
-            float[] hist = new float[bins]; // Tableau de 18 cases
-            
+            int bins = 18; // 10 degrés par bac sur 180°
+            float[] hist = new float[bins];
+
             for (int y = 0; y < gray.height; y++) {
                 for (int x = 0; x < gray.width; x++) {
                     int dx = derivX.unsafe_get(x, y);
                     int dy = derivY.unsafe_get(x, y);
-                    
-                    // Calcul de l'orientation entre -PI et PI
-                    double angle = Math.atan2(dy, dx);
-                    
-                    // Ramener l'angle entre 0 et PI (180 degrés) comme demandé en cours
-                    if (angle < 0) {
-                        angle += Math.PI;
-                    }
-                    
-                    // Calcul de la norme du gradient (la force du contour)
+
+                    // Orientation non signée : ramener entre 0 et PI
+                    double angle = Math.atan2(dy, dx); // entre -PI et +PI
+                    if (angle < 0) angle += Math.PI;   // entre  0   et  PI
+
                     double magnitude = Math.sqrt(dx * dx + dy * dy);
-                    
+
+                    // CORRIGÉ : si magnitude == 0, on skip (atan2(0,0) = 0 mais inutile de polluer le bin 0)
+                    if (magnitude == 0) continue;
+
                     int b = (int) ((angle / Math.PI) * bins);
                     if (b >= bins) b = bins - 1;
-                    
-                    // PONDÉRATION : On ajoute la norme, pas juste "1" !
+
                     hist[b] += magnitude;
                 }
             }
