@@ -2,7 +2,7 @@
 
 Ce repository contient une application **full-stack** (Frontend + Backend) servant de galerie d’images avec indexation (keywords), stockage disque et gestion de métadonnées.
 
-![Interface de l'application](Doc/interface_site.png)
+![Interface de l'application](Doc/interace_site.png)
 
 ---
 
