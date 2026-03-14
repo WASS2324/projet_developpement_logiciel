@@ -37,8 +37,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // Le cache mémoire (HashMap)
     private final Map<Long, Image> images = new HashMap<>();
 
-    // Le dossier de stockage des fichiers
-    public static String IMAGE_DIR = "src/main/resources/images/";
+    // Le dossier de stockage des fichiers (dossier runtime, relatif au dossier depuis lequel le serveur est lancé)
+    public static String IMAGE_DIR = "images/";
 
 /**
      * Called by Spring after bean construction.

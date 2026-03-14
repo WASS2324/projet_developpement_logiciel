@@ -35,7 +35,7 @@ Tests :
 - `backend/src/test/java/pdl/backend/BackendApplicationTests.java`
 - `backend/src/test/java/pdl/backend/ImageControllerTests.java`
 - `backend/src/test/java/pdl/backend/ImageDaoTests.java`
-
+Le dossier d’images runtime (indexé au démarrage) se trouve dans `backend/images/`.
 ### Principales méthodes (backend)
 
 #### `ImageController` (endpoints)
@@ -65,7 +65,7 @@ La requête `GET /images/{id}/similar` retourne les images les plus proches en d
 #### `ImageDao` (gestion BDD + disque)
 - `afterPropertiesSet()` :
   - crée les tables (`images`, `image_keywords`) et ajoute l’extension `vector` si possible,
-  - indexe les fichiers déjà présents dans `src/main/resources/images/`,
+  - indexe les fichiers déjà présents dans `backend/images/`,
   - remplit le cache mémoire (`HashMap<Long, Image> images`).
 - `create(Image)` : sauvegarde sur disque + insertion en BDD (dimensions + vecteurs + mots-clés).
 - `retrieve(long)` / `retrieveAll()` : lecture en cache (pour rapidité) et renvoi d’objets `Image`.
