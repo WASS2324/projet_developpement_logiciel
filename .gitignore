@@ -19,8 +19,7 @@ backend/logs/
 backend/*.log
 
 # Dossier d'images runtime (généré lors de l'exécution)
-backend/images/
-
+# backend/images/ (désactivé pour versionner les images)
 
 # ==========================================
 # FRONTEND (Vue.js 3 / TypeScript)
