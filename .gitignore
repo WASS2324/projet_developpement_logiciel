@@ -18,6 +18,9 @@ backend/target/
 backend/logs/
 backend/*.log
 
+# Dossier d'images runtime (généré lors de l'exécution)
+backend/images/
+
 
 # ==========================================
 # FRONTEND (Vue.js 3 / TypeScript)
