@@ -223,6 +223,20 @@ cd backend
 
 Backend will run at **http://localhost:8080**.
 
+### Génération de la documentation JavaDoc (backend)
+Pour générer la documentation Javadoc du backend (Java) :
+
+```bash
+cd backend
+./mvnw javadoc:javadoc
+```
+
+Les fichiers générés sont placés dans :
+
+- `backend/target/reports/apidocs/index.html`
+
+(Ouvrez ce fichier dans un navigateur pour voir la documentation API.)
+
 ### 2) Frontend
 Install dependencies:
 

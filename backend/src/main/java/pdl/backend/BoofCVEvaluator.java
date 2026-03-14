@@ -17,8 +17,13 @@ import java.io.IOException;
 public class BoofCVEvaluator {
 
     /**
-     * Besoin 3.3 : Histogramme 3D RGB de l'image
-     * 8 bacs (bins) par couleur = 8 * 8 * 8 = 512 dimensions
+     * Calcule un histogramme RGB 3D (8x8x8) de l'image.
+     * <p>
+     * Chaque composante R/G/B est quantifiée en 8 niveaux, puis on compte
+     * la fréquence de chaque combinaison pour obtenir 512 dimensions.
+     *
+     * @param imageData Données brutes de l'image (JPEG/PNG)
+     * @return vecteur normalisé de 512 valeurs (somme = 1) ou tableau vide si erreur
      */
     public static float[] getRGBHistogram(byte[] imageData) {
         try {
@@ -52,8 +57,12 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Besoin 3.2 : Histogramme 2D Teinte/Saturation (HSV)
-     * 8 bacs pour la teinte * 8 bacs pour la saturation = 64 dimensions
+     * Calcule un histogramme HSV 2D (teinte/saturation) de l'image.
+     * <p>
+     * La teinte est divisée en 8 intervalles (0..2π), la saturation en 8 intervalles.
+     *
+     * @param imageData Données brutes de l'image (JPEG/PNG)
+     * @return vecteur normalisé de 64 valeurs (somme = 1) ou tableau vide si erreur
      */
     public static float[] getHSVHistogram(byte[] imageData) {
         try {
@@ -91,8 +100,12 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Besoin 3.1 : Histogramme des orientations du gradient
-     * Sur 180 degrés, pondéré par la norme
+     * Calcule un histogramme des orientations de gradient (180°).
+     * <p>
+     * La direction du gradient est quantifiée en 18 bins (10° chacun), pondéré par la norme.
+     *
+     * @param imageData Données brutes de l'image (JPEG/PNG)
+     * @return vecteur normalisé de 18 valeurs (somme = 1) ou tableau vide si erreur
      */
     public static float[] getGradientHistogram(byte[] imageData) {
         try {
@@ -136,7 +149,12 @@ public class BoofCVEvaluator {
         }
     }
 
-    // Transforme le tableau pour que la somme totale fasse 1 (pourcentage)
+    /**
+     * Normalise un histogramme pour que la somme totale vaille 1.
+     *
+     * @param hist Histogramme à normaliser
+     * @return histogramme normalisé (somme = 1)
+     */
     private static float[] normalize(float[] hist) {
         float sum = 0;
         for (float v : hist) sum += v;

@@ -21,6 +21,13 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import com.pgvector.PGvector;
 
+/**
+ * Data Access Object (DAO) pour la gestion des images.
+ * <p>
+ * Cette classe gère la persistance en base (PostgreSQL) et le stockage des fichiers
+ * d'images sur disque. Elle maintient également un cache mémoire (HashMap) pour
+ * accélérer les lectures.
+ */
 @Repository
 public class ImageDao implements Dao<Image>, InitializingBean {
 
@@ -33,6 +40,16 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // Le dossier de stockage des fichiers
     public static String IMAGE_DIR = "src/main/resources/images/";
 
+/**
+     * Called by Spring after bean construction.
+     *
+     * Cette méthode :
+     * - crée les tables nécessaires (`images`, `image_keywords`) et tente d'activer l'extension pgvector,
+     * - charge les images déjà présentes sur disque dans le cache mémoire,
+     * - indexe automatiquement les nouveaux fichiers ajoutés dans le dossier d'images.
+     *
+     * @throws Exception si une erreur se produit lors de l'initialisation
+     */
     @Override
     public void afterPropertiesSet() throws Exception {
 
@@ -51,7 +68,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                     "CREATE EXTENSION IF NOT EXISTS vector" // on
             );
         } catch (Exception e) {
-            System.err.println("⚠️ Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
+            System.err.println(" Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
        jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18))" // on
@@ -192,6 +209,15 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         }
     }
 
+/**
+     * Crée une nouvelle image :
+     * - sauvegarde le fichier dans le dossier de stockage,
+     * - calcule les caractéristiques (dimensions, vecteurs),
+     * - insère la ligne correspondante dans la base de données,
+     * - met à jour le cache en mémoire.
+     *
+     * @param img Image à créer
+     */
     @Override
     public void create(final Image img) {
         // Sauvegarde du fichier binaire sur le disque avec son nom original AVANT
@@ -269,16 +295,35 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         images.put(img.getId(), img);
     }
 
+/**
+     * Récupère une image par son ID depuis le cache mémoire.
+     *
+     * @param id Identifiant de l'image
+     * @return Optional contenant l'image si trouvée, sinon vide
+     */
     @Override
     public Optional<Image> retrieve(final long id) {
         return Optional.ofNullable(images.get(id));
     }
 
+/**
+     * Récupère toutes les images présentes dans le cache mémoire.
+     *
+     * @return liste de toutes les images
+     */
     @Override
     public List<Image> retrieveAll() {
         return new ArrayList<>(images.values());
     }
 
+/**
+     * Supprime une image :
+     * - efface la ligne dans la base,
+     * - supprime le fichier du disque,
+     * - retire l'entrée du cache mémoire.
+     *
+     * @param img Image à supprimer
+     */
     @Override
     public void delete(final Image img) {
         // Suppression BDD
@@ -295,11 +340,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         images.remove(img.getId());
     }
 
+/**
+     * Mise à jour d'une image (non implémenté dans cette version).
+     *
+     * @param img Image modifiée
+     * @param params Paramètres de mise à jour (non utilisés)
+     */
     @Override
     public void update(final Image img, final String[] params) {
         // Non implémenté
     }
 
+/**
+     * Ajoute un mot-clé à une image en base et dans le cache.
+     *
+     * @param id Identifiant de l'image
+     * @param keyword Mot-clé à ajouter
+     */
     public void addKeyword(long id, String keyword) {
         Image img = images.get(id);
         if (img != null && !img.getKeywords().contains(keyword)) {
@@ -308,10 +365,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         }
     }
 /**
- * Supprime un mot-clé d'une image
- * @param id ID de l'image
- * @param keyword Mot-clé à supprimer
- */
+     * Supprime un mot-clé d'une image.
+     *
+     * @param id Identifiant de l'image
+     * @param keyword Mot-clé à supprimer
+     */
     public void removeKeyword(long id, String keyword) {
         Image img = images.get(id);
         if (img != null && img.getKeywords().contains(keyword)) {
@@ -321,13 +379,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
 
     /**
-     * Récupère tous les mots-clés de la base de données
-     * @return Liste de tous les mots-clés
+     * Récupère tous les mots-clés distincts enregistrés en base.
+     *
+     * @return Liste de mots-clés
      */
     public List<String> getAllKeywords() {
         return jdbcTemplate.queryForList("SELECT DISTINCT keyword FROM image_keywords ORDER BY keyword", String.class);
     }
 
+    /**
+     * Recherche en mémoire sur base des critères fournis (nom, format, mots-clés, taille).
+     *
+     * @param name   Filtre sur le nom du fichier (contenu)
+     * @param size   Filtre sur la largeur ou hauteur (recherche exacte)
+     * @param format Filtre sur l'extension/type (ex: "png")
+     * @param keywords Liste de mots-clés devant être présents
+     * @return liste d'images correspondant aux critères
+     */
     public List<Image> search(String name, String size, String format, List<String> keywords) {
         return images.values().stream().filter(img -> {
             if (name != null && !name.isEmpty() && !img.getName().toLowerCase().contains(name.toLowerCase())) {
@@ -353,7 +421,14 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             return true;
         }).collect(Collectors.toList());
     }
-    // Ajout de la méthode pour rechercher les images similaires (Besoin 4)
+    /**
+     * Recherche les images les plus similaires à l'image donnée selon un vecteur de descripteurs.
+     *
+     * @param id Identifiant de l'image de référence
+     * @param limit Nombre maximum de résultats
+     * @param descriptorType "rgb", "hsv" ou "gradient"
+     * @return Liste de maps [id, distance] triées par proximité
+     */
     public List<Map<String, Object>> getSimilarImages(long id, int limit, String descriptorType) {
         String column;
         switch(descriptorType.toLowerCase()) {

@@ -3,6 +3,11 @@ package pdl.backend;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/**
+ * Point d'entrée de l'application Spring Boot.
+ *
+ * Cette classe initialise le contexte Spring et démarre le serveur web embarqué.
+ */
 @SpringBootApplication
 public class BackendApplication {
 

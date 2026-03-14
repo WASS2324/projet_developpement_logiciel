@@ -2,6 +2,11 @@ package pdl.backend;
 
 import java.util.List;
 
+/**
+ * Modèle de requête pour la recherche d'images.
+ *
+ * Permet de sérialiser/désérialiser les filtres envoyés par le frontend.
+ */
 public class ImageSearchRequest {
     private String name;
     private String size;

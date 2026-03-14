@@ -36,6 +36,12 @@ public class ImageController {
     this.imageDao = imageDao;
   }
 
+/**
+   * Renvoie le binaire d'une image.
+   *
+   * @param id Identifiant de l'image
+   * @return ResponseEntity contenant le flux binaire (image/jpeg ou image/png) ou 404 si l'image n'existe pas
+   */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
       MediaType.IMAGE_PNG_VALUE })
   public ResponseEntity<?> getImage(@PathVariable long id) {
@@ -48,6 +54,12 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
+/**
+   * Supprime une image (BDD + fichier disque).
+   *
+   * @param id Identifiant de l'image à supprimer
+   * @return 204 si supprimé, 404 si non trouvé
+   */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id) {
     return imageDao.retrieve(id)
@@ -58,6 +70,13 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
+/**
+   * Upload d'une image (JPEG/PNG) via un formulaire multipart.
+   *
+   * @param file Fichier envoyé par le client
+   * @param redirectAttributes non utilisé (nécessaire pour Spring Multipart)
+   * @return 201 si créé, 415 si type non supporté, 500 en cas d'erreur interne
+   */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
       RedirectAttributes redirectAttributes) {
@@ -77,6 +96,11 @@ public class ImageController {
     }
   }
 
+/**
+   * Renvoie la liste des images avec leurs mots-clés.
+   *
+   * @return Liste JSON {id, name, keywords[]}
+   */
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
   public ArrayNode getImageList() {
@@ -95,6 +119,12 @@ public class ImageController {
     return nodes;
   }
 
+/**
+   * Retourne des métadonnées (dimensions, mots-clés, etc.) pour une image.
+   *
+   * @param id Identifiant de l'image
+   * @return JSON décrivant l'image ou 404 si non trouvé
+   */
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
     return imageDao.retrieve(id).map(img -> {
@@ -117,6 +147,13 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
+/**
+   * Ajoute un mot-clé à une image existante.
+   *
+   * @param id Identifiant de l'image
+   * @param tag Mot-clé à ajouter
+   * @return 204 si le mot-clé a été ajouté, 404 si l'image n'existe pas
+   */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
   public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
     if (!imageDao.retrieve(id).isPresent()) {
@@ -126,6 +163,13 @@ public class ImageController {
     return ResponseEntity.noContent().build();
   }
 
+/**
+   * Supprime un mot-clé associé à une image.
+   *
+   * @param id Identifiant de l'image
+   * @param tag Mot-clé à supprimer
+   * @return 204 si supprimé, 400 si le mot-clé n'existe pas, 404 si l'image n'existe pas
+   */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
   public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
     return imageDao.retrieve(id).map(img -> {
@@ -137,13 +181,27 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
+/**
+   * Renvoie tous les mots-clés enregistrés en base (sans doublons).
+   *
+   * @return liste de mots-clés
+   */
   @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
   public List<String> getAllKeywords() {
     return imageDao.getAllKeywords();
   }
 
-  // ✅ CORRIGÉ : endpoint POST qui accepte les paramètres du frontend
+/**
+   * Recherche d'images (par ID, nom et mot-clé) selon les options fournies.
+   *
+   * @param body Map contenant :
+   *             - query : chaîne de recherche
+   *             - searchId : bool (recherche par ID)
+   *             - searchName : bool (recherche par nom)
+   *             - searchKeyword : bool (recherche par mot-clé)
+   * @return Liste d'IDs d'images correspondant aux critères
+   */
   @RequestMapping(value = "/images/search", method = RequestMethod.POST, consumes = "application/json", produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> searchImages(@RequestBody Map<String, Object> body) {
     String query = body.getOrDefault("query", "").toString().trim();
@@ -186,6 +244,15 @@ public class ImageController {
     return ResponseEntity.ok(nodes);
   }
 
+/**
+   * Renvoie les images les plus similaires à une image donnée,
+   * en utilisant les vecteurs de caractéristiques stockés dans PostgreSQL (pgvector).
+   *
+   * @param id Identifiant de l'image de référence
+   * @param number Nombre maximum de résultats renvoyés
+   * @param descriptor Type de vecteur utilisé (rgb, hsv, gradient)
+   * @return Liste JSON d'objets {id, score} triés par similarité (score + faible = plus proche)
+   */
   @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getSimilarImages(
           @PathVariable long id,

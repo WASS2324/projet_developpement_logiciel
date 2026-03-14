@@ -1,5 +1,11 @@
 package pdl.backend;
 
+/**
+ * Modèle représentant une image stockée dans l'application.
+ *
+ * Contient les données binaires (octets), les métadonnées (dimensions, nom),
+ * et les mots-clés associés.
+ */
 public class Image {
   private static Long count = Long.valueOf(0);
   private Long id;
@@ -9,6 +15,12 @@ public class Image {
   private int width;
   private int height;
 
+  /**
+   * Crée une nouvelle instance d'image.
+   *
+   * @param name Nom du fichier image
+   * @param data Données binaires de l'image
+   */
   public Image(final String name, final byte[] data) {
     id = count++;
     this.name = name;
