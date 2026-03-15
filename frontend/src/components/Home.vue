@@ -2,15 +2,32 @@
 import { ref, watch } from 'vue';
 import axios from 'axios';
 
+
 interface Image {
   id: number;
   name: string;
   keywords?: string[];
 }
 
+
 const searchById = ref(true);
 const searchByName = ref(true);
 const searchByKeyword = ref(true);
+
+
+const isNightMode = ref(false);
+
+
+const toggleNightMode = () => {
+  isNightMode.value = !isNightMode.value;
+  // Apply class to body for global styling if needed
+  if (isNightMode.value) {
+    document.body.classList.add('night-mode-body');
+  } else {
+    document.body.classList.remove('night-mode-body');
+  }
+};
+
 
 const images = ref<Image[]>([]);
 const selectedId = ref<number | null>(null);
@@ -19,14 +36,17 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const uploadMessage = ref<string>('');
 const searchQuery = ref<string>('');
 
+
 const similarImages = ref<{id: number, score: number}[]>([]);
 const simCount = ref<number>(5);
 const simDescriptor = ref<string>('rgb');
 const simError = ref<string>('');
 
+
 const newKeyword = ref<string>('');
 const keywordMessage = ref<string>('');
 const selectedImageKeywords = ref<string[]>([]);
+
 
 const fetchImages = async () => {
   try {
@@ -39,11 +59,13 @@ const fetchImages = async () => {
   }
 };
 
+
 const refreshKeywords = async () => {
   await fetchImages();
   const updated = images.value.find(img => img.id === selectedId.value);
   selectedImageKeywords.value = updated?.keywords ?? [];
 };
+
 
 watch(selectedId, (newId) => {
   similarImages.value = [];
@@ -58,10 +80,12 @@ watch(selectedId, (newId) => {
   }
 });
 
+
 const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   selectedFile.value = target.files?.[0] || null;
 };
+
 
 const uploadImage = async () => {
   if (!selectedFile.value) return;
@@ -86,6 +110,7 @@ const uploadImage = async () => {
   }
 };
 
+
 const deleteImage = async () => {
   if (!selectedId.value) return;
   try {
@@ -99,6 +124,7 @@ const deleteImage = async () => {
     uploadMessage.value = "Erreur lors de la suppression de l'image.";
   }
 };
+
 
 const searchImages = async () => {
   if (!searchQuery.value.trim()) {
@@ -122,6 +148,7 @@ const searchImages = async () => {
   }
 };
 
+
 const addKeyword = async () => {
   if (!selectedId.value || !newKeyword.value.trim()) return;
   try {
@@ -136,6 +163,7 @@ const addKeyword = async () => {
   }
 };
 
+
 const removeKeyword = async (tag: string) => {
   if (!selectedId.value) return;
   try {
@@ -148,6 +176,7 @@ const removeKeyword = async (tag: string) => {
     keywordMessage.value = 'Erreur lors de la suppression du mot-clé.';
   }
 };
+
 
 const fetchSimilarImages = async () => {
   if (!selectedId.value) return;
@@ -169,11 +198,47 @@ const fetchSimilarImages = async () => {
   }
 };
 
+
+const downloadImage = async () => {
+  if (!selectedId.value) return;
+  try {
+    const response = await axios.get(`/images/${selectedId.value}`, {
+      responseType: 'blob'
+    });
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = url;
+   
+    const img = images.value.find(i => i.id === selectedId.value);
+    const fileName = img?.name || `image_${selectedId.value}.jpg`;
+   
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+   
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error('Erreur lors du téléchargement:', error);
+    uploadMessage.value = "Erreur lors du téléchargement de l'image.";
+  }
+};
+
+
 fetchImages();
 </script>
 
+
 <template>
-  <div id="app">
+  <div id="app" :class="{ 'night-mode': isNightMode }">
+    <div class="header-bar">
+      <button @click="toggleNightMode" class="theme-toggle-btn">
+        {{ isNightMode ? '☀️ Mode Clair' : '🌙 Mode Sombre' }}
+      </button>
+    </div>
+
 
     <div class="upload-container">
       <h2>Uploader une nouvelle image</h2>
@@ -193,7 +258,9 @@ fetchImages();
       </p>
     </div>
 
+
     <hr />
+
 
     <div class="gallery-container">
       <h2>Available images :</h2>
@@ -216,6 +283,7 @@ fetchImages();
         </button>
       </div>
 
+
       <select v-model="selectedId">
         <option :value="null" disabled>Choisir une image</option>
         <option v-for="image in images" :key="image.id" :value="image.id">
@@ -223,15 +291,21 @@ fetchImages();
         </option>
       </select>
 
+
       <div v-if="selectedId" class="image-preview">
         <h3>Image sélectionnée :</h3>
-        <button @click="deleteImage" class="delete-btn">Supprimer l'image</button>
+        <div class="action-buttons">
+          <button @click="deleteImage" class="delete-btn">Supprimer l'image</button>
+          <button @click="downloadImage" class="download-btn">Télécharger l'image</button>
+        </div>
         <br/><br/>
         <img :src="`/images/${selectedId}`" alt="Image sélectionnée" style="max-width: 500px;" />
+
 
         <!-- Section Mots-clés -->
         <div class="keywords-section">
           <h3>Mots-clés</h3>
+
 
           <div class="keywords-list" v-if="selectedImageKeywords.length > 0">
             <span
@@ -246,6 +320,7 @@ fetchImages();
           </div>
           <p v-else class="no-keywords">Aucun mot-clé pour cette image.</p>
 
+
           <div class="keyword-add">
             <input
               type="text"
@@ -257,6 +332,7 @@ fetchImages();
           </div>
           <p v-if="keywordMessage" class="error-msg">{{ keywordMessage }}</p>
         </div>
+
 
         <!-- Section Similarité -->
         <div class="similarity-section">
@@ -278,6 +354,7 @@ fetchImages();
           </div>
           <p v-if="simError" class="error-msg">{{ simError }}</p>
 
+
           <div v-if="similarImages.length > 0" class="sim-results">
             <h4>Résultats :</h4>
             <div class="sim-grid">
@@ -294,9 +371,59 @@ fetchImages();
   </div>
 </template>
 
+
+<style>
+/* Global body styles for scrollbars and background outside #app if needed */
+body.night-mode-body {
+  background-color: #1a1a1a;
+  color: #e0e0e0;
+}
+</style>
+
+
 <style scoped>
+#app {
+  transition: background-color 0.3s, color 0.3s;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+
+#app.night-mode {
+  background-color: #1a1a1a;
+  color: #e0e0e0;
+}
+
+
+.header-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+
+.theme-toggle-btn {
+  background-color: transparent;
+  border: 1px solid currentColor;
+  padding: 8px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s ease;
+  color: inherit;
+}
+
+
+.theme-toggle-btn:hover {
+  background-color: rgba(136,136,136,0.1);
+}
+
+
 .success-msg { color: green; }
 .error-msg { color: red; }
+
 
 .search-input {
   width: 100%;
@@ -305,6 +432,7 @@ fetchImages();
   box-sizing: border-box;
 }
 
+
 .search-group {
   display: flex;
   flex-direction: column;
@@ -312,10 +440,12 @@ fetchImages();
   margin-bottom: 12px;
 }
 
+
 .search-options {
   display: flex;
   gap: 12px;
 }
+
 
 .delete-btn {
   background-color: #ff4d4f;
@@ -327,6 +457,25 @@ fetchImages();
 }
 .delete-btn:hover { background-color: #ff7875; }
 
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+
+.download-btn {
+  background-color: #1890ff;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.download-btn:hover { background-color: #40a9ff; }
+
+
 .reset-btn {
   background-color: transparent;
   border: 1px solid rgba(136,136,136,0.4);
@@ -335,6 +484,7 @@ fetchImages();
   cursor: pointer;
   color: inherit;
 }
+
 
 /* ===== Keywords ===== */
 .keywords-section {
@@ -345,10 +495,12 @@ fetchImages();
   text-align: left;
 }
 
+
 .keywords-section h3 {
   margin-top: 0;
   margin-bottom: 12px;
 }
+
 
 .keywords-list {
   display: flex;
@@ -356,6 +508,7 @@ fetchImages();
   gap: 8px;
   margin-bottom: 14px;
 }
+
 
 .keyword-tag {
   display: inline-flex;
@@ -371,10 +524,12 @@ fetchImages();
   user-select: none;
 }
 
+
 .keyword-tag:hover {
   background-color: rgba(255, 77, 79, 0.18);
   border-color: rgba(255, 77, 79, 0.45);
 }
+
 
 .remove-x {
   font-size: 0.7rem;
@@ -382,10 +537,12 @@ fetchImages();
   transition: opacity 0.18s, color 0.18s;
 }
 
+
 .keyword-tag:hover .remove-x {
   opacity: 1;
   color: #ff4d4f;
 }
+
 
 .no-keywords {
   color: rgba(136,136,136,0.65);
@@ -394,6 +551,7 @@ fetchImages();
   margin-bottom: 12px;
 }
 
+
 .keyword-add {
   display: flex;
   gap: 8px;
@@ -401,10 +559,12 @@ fetchImages();
   margin-top: 4px;
 }
 
+
 .keyword-add input {
   flex: 1;
   padding: 6px 10px;
 }
+
 
 /* ===== Similarité ===== */
 .similarity-section {
@@ -415,6 +575,7 @@ fetchImages();
   text-align: left;
 }
 
+
 .sim-controls {
   display: flex;
   gap: 15px;
@@ -422,11 +583,13 @@ fetchImages();
   margin-bottom: 20px;
 }
 
+
 .sim-grid {
   display: flex;
   gap: 20px;
   flex-wrap: wrap;
 }
+
 
 .sim-item {
   background: transparent;
@@ -435,7 +598,40 @@ fetchImages();
   text-align: center;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  transition: background-color 0.3s, border-color 0.3s;
 }
+
+
+#app.night-mode .sim-item {
+  border-color: rgba(255,255,255,0.2);
+  background: #2a2a2a;
+}
+#app.night-mode .keywords-section {
+    border-color: rgba(255,255,255,0.2);
+}
+
+
+#app.night-mode .search-input,
+#app.night-mode select,
+#app.night-mode .keyword-add input,
+#app.night-mode .sim-controls input {
+   background-color: #2a2a2a;
+   color: #e0e0e0;
+   border-color: rgba(255,255,255,0.3);
+}
+
+
+#app.night-mode button:not(.delete-btn):not(.download-btn):not(.theme-toggle-btn) {
+    background-color: #333;
+    color: #e0e0e0;
+    border: 1px solid rgba(255,255,255,0.3);
+}
+
+
+#app.night-mode button:not(.delete-btn):not(.download-btn):not(.theme-toggle-btn):hover {
+    background-color: #444;
+}
+
 
 .sim-item img {
   max-width: 200px;
@@ -443,6 +639,7 @@ fetchImages();
   object-fit: contain;
   margin-bottom: 10px;
 }
+
 
 input, select {
   background-color: transparent;
@@ -452,8 +649,11 @@ input, select {
   border-radius: 4px;
 }
 
+
 select option {
   background-color: #242424;
   color: white;
 }
 </style>
+
+
