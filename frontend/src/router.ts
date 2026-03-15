@@ -5,8 +5,7 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
     name: "home",
-    component: () => import("./components/Home.vue"),
-    props: true
+    component: () => import("./components/ImageGallery.vue"),
   },
 ];
 
