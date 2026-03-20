@@ -11,12 +11,14 @@ import java.util.Optional;
 
 import pdl.backend.entities.User;
 import pdl.backend.repositories.UserRepository;
+import pdl.backend.repositories.CommentRepository;
 import pdl.backend.services.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
@@ -24,6 +26,7 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerA
 import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -32,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser("testUser")
 @EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class,
 		DataSourceTransactionManagerAutoConfiguration.class, HibernateJpaAutoConfiguration.class })
 public class ImageControllerTests {
@@ -47,9 +51,19 @@ public class ImageControllerTests {
 	private UserService userService;
 	@MockitoBean
 	private PasswordEncoder passwordEncoder;
+	@MockitoBean
+	private CommentRepository commentRepository;
 
 	@Autowired
 	private MockMvc mockMvc;
+
+	@BeforeEach
+	public void setupAuth() {
+		User mockUser = new User();
+		mockUser.setId(1L);
+		mockUser.setUsername("testUser");
+		when(userRepository.findByUsername(any())).thenReturn(Optional.of(mockUser));
+	}
 
 	@Test
 	public void getImageShouldReturnSuccess() throws Exception {
@@ -142,6 +156,7 @@ public class ImageControllerTests {
 	@Test
 	public void deleteImageShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(1L); // Le créateur de l'image est le testUser (id=1L)
 		doNothing().when(imageDAO).delete(image);
 
 		mockMvc.perform(delete("/images/0"))
