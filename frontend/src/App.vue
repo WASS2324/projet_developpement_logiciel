@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import ImageUpload from './components/ImageUpload.vue'
-import Paint from './components/Paint.vue'
 import ImageGallery from './components/ImageGallery.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
 </script>
@@ -12,8 +11,6 @@ import ThemeToggle from './components/ThemeToggle.vue'
     </div>
 
     <ImageUpload />
-    <hr />
-    <Paint />
     <hr />
     <ImageGallery />
     <hr />
