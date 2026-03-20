@@ -85,6 +85,10 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         );
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS user_favorites (user_id bigint REFERENCES users(id) ON DELETE CASCADE, image_id bigint REFERENCES images(id) ON DELETE CASCADE, PRIMARY KEY (user_id, image_id))");
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS comments (id bigserial PRIMARY KEY, image_id bigint REFERENCES images(id) ON DELETE CASCADE, user_id bigint REFERENCES users(id) ON DELETE CASCADE, content text NOT NULL, created_at timestamp DEFAULT CURRENT_TIMESTAMP)");
 
         // ==========================================================================================
 
@@ -115,11 +119,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             String name = rs.getString("name"); // recuperation du name
             byte[] data = new byte[0];
             int width = rs.getInt("width");
-            int height = rs.getInt("height"); // permet d'eviter l'erreur NullPointerException ( faire planter le
-                                              // serveur si
-                                              // par exemple l'image a été supprimé du dossier mais pas de la BDD) on
-                                              // renvoie
-                                              // un tableau vide a la place pour pas faire planter notre serveur
+            int height = rs.getInt("height");
+            Long userId = rs.getObject("user_id", Long.class);
 
             // binaire sur le disque dur pour chaque entrée de la BDD via son nom
             try {
@@ -131,22 +132,21 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                 e.printStackTrace();
             }
 
-            Image img = new Image(name, data); // donc soit en renvoie l'image avec les données du fichier soit un
-                                               // tableau vide
+            Image img = new Image(name, data);
 
             // Permet de ne pas recréer un ID pour chaque image car il est déjà
             // dans la BDD
             try {
-
                 Field idField = Image.class.getDeclaredField("id");// on recupere l'id
                 Field wField = Image.class.getDeclaredField("width");
                 Field hField = Image.class.getDeclaredField("height");
                 idField.setAccessible(true);
                 wField.setAccessible(true);
-                hField.setAccessible(true);// on l'active
+                hField.setAccessible(true);
                 idField.set(img, id);
                 wField.set(img, width);
                 hField.set(img, height);
+                img.setUserId(userId);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -257,7 +257,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             return; // On annule l'insertion dans la base pour ce mauvais fichier
         }
 
-        String sql = "INSERT INTO images (name, type, size, width, height, rgb_desc, hsv_desc, grad_desc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO images (name, type, size, width, height, rgb_desc, hsv_desc, grad_desc, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         // Variables finales pour le thread JDBC
@@ -275,6 +275,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             ps.setObject(6, new PGvector(rgb));
             ps.setObject(7, new PGvector(hsv));
             ps.setObject(8, new PGvector(grad));
+            ps.setObject(9, img.getUserId());
             return ps;
         }, keyHolder);
 
@@ -444,5 +445,23 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                      "ORDER BY distance ASC LIMIT ?";
 
         return jdbcTemplate.queryForList(sql, id, id, limit);
+    }
+
+    public void addLike(long userId, long imageId) {
+        jdbcTemplate.update("INSERT INTO user_favorites (user_id, image_id) VALUES (?, ?) ON CONFLICT DO NOTHING", userId, imageId);
+    }
+
+    public void removeLike(long userId, long imageId) {
+        jdbcTemplate.update("DELETE FROM user_favorites WHERE user_id = ? AND image_id = ?", userId, imageId);
+    }
+
+    public boolean isLiked(long userId, long imageId) {
+        Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM user_favorites WHERE user_id = ? AND image_id = ?", Integer.class, userId, imageId);
+        return count != null && count > 0;
+    }
+
+    public long getLikeCount(long imageId) {
+        Long count = jdbcTemplate.queryForObject("SELECT count(*) FROM user_favorites WHERE image_id = ?", Long.class, imageId);
+        return count != null ? count : 0;
     }
 }
