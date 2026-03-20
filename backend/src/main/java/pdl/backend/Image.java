@@ -14,6 +14,7 @@ public class Image {
   private java.util.List<String> keywords = new java.util.ArrayList<>();
   private int width;
   private int height;
+  private Long userId;
 
   /**
    * Crée une nouvelle instance d'image.
@@ -69,6 +70,14 @@ public class Image {
 
   public void setHeight(int height) {
     this.height = height;
+  }
+
+  public Long getUserId() {
+    return userId;
+  }
+
+  public void setUserId(Long userId) {
+    this.userId = userId;
   }
 
   // --- Histogrammes (Besoin 3) ---

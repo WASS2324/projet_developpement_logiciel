@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.security.core.Authentication;
+import pdl.backend.entities.User;
+import pdl.backend.repositories.UserRepository;
+import java.util.Optional;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -31,9 +35,12 @@ public class ImageController {
   private ObjectMapper mapper;
 
   private final ImageDao imageDao;
+  private final UserRepository userRepository;
 
-  public ImageController(ImageDao imageDao) {
+  @Autowired
+  public ImageController(ImageDao imageDao, UserRepository userRepository) {
     this.imageDao = imageDao;
+    this.userRepository = userRepository;
   }
 
 /**
@@ -61,9 +68,18 @@ public class ImageController {
    * @return 204 si supprimé, 404 si non trouvé
    */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
-  public ResponseEntity<?> deleteImage(@PathVariable long id) {
+  public ResponseEntity<?> deleteImage(@PathVariable long id, Authentication authentication) {
+    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    User user = userOpt.get();
+
     return imageDao.retrieve(id)
         .map(image -> {
+          if (image.getUserId() != null && !image.getUserId().equals(user.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not the owner of this image");
+          }
           imageDao.delete(image);
           return ResponseEntity.noContent().build();
         })
@@ -79,15 +95,23 @@ public class ImageController {
    */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
-      RedirectAttributes redirectAttributes) {
+      RedirectAttributes redirectAttributes, Authentication authentication) {
+    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
     if (!MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())
         && !MediaType.IMAGE_PNG_VALUE.equals(file.getContentType())) {
       return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
     }
 
     try {
+      Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+      if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+      User user = userOpt.get();
+
       Image img = new Image(file.getOriginalFilename(), file.getBytes());
-      System.out.println("Uploaded image data length: " + img.getData().length);
+      img.setUserId(user.getId());
+      
+      System.out.println("Uploaded image data length: " + img.getData().length + " for user: " + user.getUsername());
       imageDao.create(img);
       return ResponseEntity.status(HttpStatus.CREATED).build();
     } catch (Exception e) {
