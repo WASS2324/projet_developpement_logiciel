@@ -9,6 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.ArrayList;
 import java.util.Optional;
 
+import pdl.backend.entities.User;
+import pdl.backend.repositories.UserRepository;
+import pdl.backend.services.UserService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,13 @@ public class ImageControllerTests {
 	private ImageDao imageDAO;
 	@MockitoBean
 	private Image image;
+
+	@MockitoBean
+	private UserRepository userRepository;
+	@MockitoBean
+	private UserService userService;
+	@MockitoBean
+	private PasswordEncoder passwordEncoder;
 
 	@Autowired
 	private MockMvc mockMvc;
