@@ -310,4 +310,41 @@ public class ImageController {
     }
   }
 
+  @RequestMapping(value = "/images/{id}/similar-roi", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  public ResponseEntity<?> getSimilarImagesROI(
+          @PathVariable long id,
+          @RequestParam int x,
+          @RequestParam int y,
+          @RequestParam int w,
+          @RequestParam int h,
+          @RequestParam(name = "number", defaultValue = "5") int number,
+          @RequestParam(name = "descriptor") String descriptor) {
+
+    // 1. Vérifier que l'image source existe
+    Optional<Image> imgOpt = imageDao.retrieve(id);
+    if (!imgOpt.isPresent()) return ResponseEntity.notFound().build();
+
+    try {
+        // 2. Calculer le vecteur uniquement pour la zone sélectionnée (ROI)
+        float[] roiVector = BoofCVEvaluator.getHistogramROI(imgOpt.get().getData(), x, y, w, h, descriptor);
+
+        if (roiVector.length == 0) return ResponseEntity.badRequest().body("Erreur lors du découpage ou descripteur invalide");
+
+        // 3. Demander au DAO de trouver les images proches de ce vecteur
+        List<Map<String, Object>> similarImages = imageDao.getSimilarImagesByVector(roiVector, number, descriptor);
+
+        ArrayNode nodes = mapper.createArrayNode();
+        for (Map<String, Object> row : similarImages) {
+            com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+            obj.put("id", ((Number) row.get("id")).longValue());
+            obj.put("score", ((Number) row.get("distance")).doubleValue());
+        }
+        return ResponseEntity.ok(nodes);
+
+    } catch (Exception e) {
+        e.printStackTrace();
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
 }

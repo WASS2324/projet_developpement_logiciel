@@ -446,6 +446,22 @@ public class ImageDao implements Dao<Image>, InitializingBean {
 
         return jdbcTemplate.queryForList(sql, id, id, limit);
     }
+    /**
+     * Recherche les images les plus proches d'un vecteur donné (utilisé pour le ROI).
+     */
+    public List<Map<String, Object>> getSimilarImagesByVector(float[] vector, int limit, String descriptorType) {
+        String column = switch(descriptorType.toLowerCase()) {
+            case "rgb" -> "rgb_desc";
+            case "hsv" -> "hsv_desc";
+            case "gradient" -> "grad_desc";
+            default -> throw new IllegalArgumentException("Descripteur inconnu");
+        };
+
+        // On passe directement le vecteur à pgvector pour la comparaison
+        String sql = "SELECT id, " + column + " <-> ? AS distance FROM images ORDER BY distance ASC LIMIT ?";
+
+        return jdbcTemplate.queryForList(sql, new PGvector(vector), limit);
+    }
 
     public void addLike(long userId, long imageId) {
         jdbcTemplate.update("INSERT INTO user_favorites (user_id, image_id) VALUES (?, ?) ON CONFLICT DO NOTHING", userId, imageId);

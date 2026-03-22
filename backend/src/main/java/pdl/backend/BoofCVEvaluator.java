@@ -164,4 +164,67 @@ public class BoofCVEvaluator {
         }
         return hist;
     }
+
+    /**
+     * Calcule l'histogramme d'une zone précise (ROI) d'une image.
+     */
+    public static float[] getHistogramROI(byte[] imageData, int x, int y, int w, int h, String descriptor) {
+        try {
+            BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
+            if (bimg == null) {
+                System.out.println("Erreur : Impossible de lire l'image source.");
+                return new float[0];
+            }
+
+            // Sécurité : On s'assure que le rectangle est valide
+            int realX = Math.max(0, x);
+            int realY = Math.max(0, y);
+            
+            // Si le point de départ est hors image, on arrête
+            if (realX >= bimg.getWidth() || realY >= bimg.getHeight()) {
+                System.out.println("Erreur : Coordonnées X/Y hors limites.");
+                return new float[0];
+            }
+
+            int realW = Math.min(w, bimg.getWidth() - realX);
+            int realH = Math.min(h, bimg.getHeight() - realY);
+
+            // Si la largeur ou hauteur est nulle, on arrête
+            if (realW <= 0 || realH <= 0) {
+                System.out.println("Erreur : Largeur ou hauteur invalide.");
+                return new float[0];
+            }
+
+            System.out.println("Découpage : x=" + realX + " y=" + realY + " w=" + realW + " h=" + realH);
+
+            // Découpage
+            BufferedImage cropped = bimg.getSubimage(realX, realY, realW, realH);
+            
+            // Utilisation du PNG (plus fiable que JPG en Java)
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            boolean success = ImageIO.write(cropped, "png", baos);
+            if (!success) {
+                System.out.println("Erreur : L'encodeur PNG a échoué.");
+                return new float[0];
+            }
+            byte[] croppedBytes = baos.toByteArray();
+
+            return switch (descriptor.toLowerCase()) {
+                case "rgb" -> getRGBHistogram(croppedBytes);
+                case "hsv" -> getHSVHistogram(croppedBytes);
+                case "gradient" -> getGradientHistogram(croppedBytes);
+                default -> {
+                    System.out.println("Erreur : Descripteur inconnu : " + descriptor);
+                    yield new float[0];
+                }
+            };
+        } catch (Exception e) {
+            System.err.println("Exception dans getHistogramROI : " + e.getMessage());
+            e.printStackTrace();
+            return new float[0];
+        }
+    }
+
+
+
 }
