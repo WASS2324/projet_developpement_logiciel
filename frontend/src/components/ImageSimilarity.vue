@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue"
+import { ref, watch} from "vue"
 import axios from "axios"
 
 const props = defineProps<{
@@ -11,96 +11,195 @@ const simCount = ref(5)
 const descriptor = ref("rgb")
 const error = ref("")
 
+// --- Variables pour le ROI (Region Of Interest) ---
+const isRoiMode = ref(false)
+const roiCanvas = ref<HTMLCanvasElement | null>(null)
+const imageRef = ref<HTMLImageElement | null>(null)
+
+const isDrawing = ref(false)
+const startX = ref(0)
+const startY = ref(0)
+const currentW = ref(0)
+const currentH = ref(0)
+
+// Fonction classique
 const fetchSimilarImages = async () => {
-
   if (!props.imageId) return
-
   try {
-
     error.value = ""
     similarImages.value = []
-
-    const response = await axios.get(
-      `/images/${props.imageId}/similar`,
-      {
-        params: {
-          number: simCount.value,
-          descriptor: descriptor.value
-        }
-      }
-    )
-
+    const response = await axios.get(`/images/${props.imageId}/similar`, {
+      params: { number: simCount.value, descriptor: descriptor.value }
+    })
     similarImages.value = response.data
-
   } catch (e:any) {
-
-    if (e.response?.status === 400)
-      error.value = "Descripteur invalide"
-    else
-      error.value = "Erreur recherche similarité"
-
+    handleError(e)
   }
+}
+
+// Nouvelle fonction pour le ROI
+const fetchSimilarImagesROI = async () => {
+  if (!props.imageId || currentW.value <= 0 || currentH.value <= 0) {
+    error.value = "Veuillez dessiner une zone valide sur l'image."
+    return
+  }
+  
+  // LE CALCUL CRUCIAL : Le ratio d'affichage
+  const img = imageRef.value!
+  const canvas = roiCanvas.value!
+  
+  const scaleX = img.naturalWidth / canvas.width
+  const scaleY = img.naturalHeight / canvas.height
+
+  // On convertit les pixels de l'écran en pixels réels du fichier
+  const realX = Math.round(startX.value * scaleX)
+  const realY = Math.round(startY.value * scaleY)
+  const realW = Math.round(currentW.value * scaleX)
+  const realH = Math.round(currentH.value * scaleY)
+
+  try {
+    error.value = ""
+    similarImages.value = []
+    const response = await axios.get(`/images/${props.imageId}/similar-roi`, {
+      params: {
+        x: realX, y: realY, w: realW, h: realH,
+        number: simCount.value, descriptor: descriptor.value
+      }
+    })
+    similarImages.value = response.data
+    isRoiMode.value = false // On ferme le mode dessin après la recherche
+  } catch (e:any) {
+    handleError(e)
+  }
+}
+
+const handleError = (e:any) => {
+  if (e.response?.status === 400) error.value = "Descripteur invalide ou zone hors limite"
+  else error.value = "Erreur de recherche de similarité"
+}
+
+// --- Logique du Canvas (Le tracé) ---
+const matchCanvasSize = () => {
+  if (imageRef.value && roiCanvas.value) {
+    roiCanvas.value.width = imageRef.value.clientWidth
+    roiCanvas.value.height = imageRef.value.clientHeight
+    clearCanvas()
+  }
+}
+
+const toggleRoiMode = () => {
+  isRoiMode.value = !isRoiMode.value
+  if (isRoiMode.value) {
+    // On attend un court instant que l'image apparaisse pour prendre ses dimensions
+    setTimeout(() => {
+      matchCanvasSize()
+      // Optionnel : fait descendre l'écran automatiquement sur la zone de dessin
+      roiCanvas.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 100)
+  }
+}
+
+const clearCanvas = () => {
+  const ctx = roiCanvas.value?.getContext('2d')
+  if (ctx && roiCanvas.value) {
+    ctx.clearRect(0, 0, roiCanvas.value.width, roiCanvas.value.height)
+  }
+}
+
+const onMouseDown = (e: MouseEvent) => {
+  isDrawing.value = true
+  startX.value = e.offsetX
+  startY.value = e.offsetY
+  currentW.value = 0
+  currentH.value = 0
+}
+
+const onMouseMove = (e: MouseEvent) => {
+  if (!isDrawing.value || !roiCanvas.value) return
+  const ctx = roiCanvas.value.getContext('2d')
+  if (!ctx) return
+
+  currentW.value = e.offsetX - startX.value
+  currentH.value = e.offsetY - startY.value
+
+  // On efface et on redessine le rectangle
+  clearCanvas()
+  ctx.strokeStyle = '#ff0000'
+  ctx.lineWidth = 2
+  ctx.fillStyle = 'rgba(255, 0, 0, 0.2)'
+  ctx.fillRect(startX.value, startY.value, currentW.value, currentH.value)
+  ctx.strokeRect(startX.value, startY.value, currentW.value, currentH.value)
+}
+
+const onMouseUp = () => {
+  isDrawing.value = false
+  // Si on a dessiné à l'envers (vers le haut/gauche), on corrige les coordonnées
+  if (currentW.value < 0) { startX.value += currentW.value; currentW.value = Math.abs(currentW.value) }
+  if (currentH.value < 0) { startY.value += currentH.value; currentH.value = Math.abs(currentH.value) }
 }
 
 watch(() => props.imageId, () => {
   similarImages.value = []
+  isRoiMode.value = false
 })
 </script>
 
 <template>
+  <div v-if="imageId" class="similarity-section">
+    <h3>Images similaires</h3>
 
-<div v-if="imageId" class="similarity-section">
+    <div class="sim-controls">
+      <label>
+        Nombre
+        <input type="number" v-model.number="simCount" min="1" max="50" />
+      </label>
 
-<h3>Images similaires</h3>
+      <label>
+        Descripteur
+        <select v-model="descriptor">
+          <option value="rgb">RGB 3D</option>
+          <option value="hsv">HSV</option>
+          <option value="gradient">Gradient</option>
+        </select>
+      </label>
 
-<div class="sim-controls">
+      <button @click="fetchSimilarImages">Image entière</button>
+      <button @click="toggleRoiMode" class="roi-btn">
+        {{ isRoiMode ? 'Annuler Zone' : 'Sélectionner Zone (ROI)' }}
+      </button>
+    </div>
 
-<label>
-Nombre
-<input
-type="number"
-v-model.number="simCount"
-min="1"
-max="50"
-/>
-</label>
+    <div v-if="isRoiMode" class="roi-container">
+      <p>Dessinez un rectangle sur l'image ci-dessous puis lancez la recherche :</p>
+      
+      <div class="canvas-overlay-wrapper">
+        <img :src="`/images/${imageId}`" ref="imageRef" class="roi-image" @load="matchCanvasSize" />
+        
+        <canvas
+          ref="roiCanvas"
+          class="roi-canvas"
+          @mousedown="onMouseDown"
+          @mousemove="onMouseMove"
+          @mouseup="onMouseUp"
+          @mouseleave="onMouseUp"
+        ></canvas>
+      </div>
+      
+      <button @click="fetchSimilarImagesROI" class="search-roi-btn" :disabled="currentW === 0">
+        Chercher sur cette zone
+      </button>
+    </div>
 
-<label>
-Descripteur
-<select v-model="descriptor">
-<option value="rgb">RGB 3D</option>
-<option value="hsv">HSV</option>
-<option value="gradient">Gradient</option>
-</select>
-</label>
+    <p class="error-msg" v-if="error">{{ error }}</p>
 
-<button @click="fetchSimilarImages">
-Chercher
-</button>
-
-</div>
-
-<p class="error-msg" v-if="error">{{ error }}</p>
-
-<div v-if="similarImages.length" class="sim-grid">
-
-<div
-v-for="sim in similarImages"
-:key="sim.id"
-class="sim-item"
->
-
-<img :src="`/images/${sim.id}`" />
-
-<p>ID {{ sim.id }}</p>
-<p>Score {{ sim.score.toFixed(2) }}</p>
-
-</div>
-
-</div>
-
-</div>
-
+    <div v-if="similarImages.length" class="sim-grid">
+      <div v-for="sim in similarImages" :key="sim.id" class="sim-item">
+        <img :src="`/images/${sim.id}`" />
+        <p>ID {{ sim.id }}</p>
+        <p>Score {{ sim.score.toFixed(2) }}</p>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -177,5 +276,56 @@ body.night-mode-body button {
 
 body.night-mode-body button:hover {
     background-color: #444;
+}
+/* --- Styles pour le ROI --- */
+.roi-btn {
+  background-color: #646cff;
+  color: white;
+  border-color: #535bf2;
+}
+.roi-btn:hover { background-color: #535bf2; }
+
+.roi-container {
+  margin-top: 15px;
+  margin-bottom: 25px;
+  padding: 15px;
+  background: rgba(100, 108, 255, 0.05);
+  border: 1px dashed #646cff;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.canvas-overlay-wrapper {
+  position: relative;
+  display: inline-block; /* S'adapte à la taille de l'image */
+  margin: 10px 0;
+  max-width: 100%;
+}
+
+.roi-image {
+  display: block;
+  max-width: 100%;
+  max-height: 400px; /* On limite la hauteur pour ne pas prendre tout l'écran */
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.roi-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  cursor: crosshair;
+}
+
+.search-roi-btn {
+  background-color: #ff4d4f;
+  color: white;
+  border: none;
+  margin-top: 10px;
+}
+.search-roi-btn:disabled {
+  background-color: #cccccc;
+  cursor: not-allowed;
 }
 </style>
