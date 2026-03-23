@@ -1,28 +1,38 @@
 <script setup lang="ts">
+/**
+ * Composant ImageSimilarity
+ * Gère la recherche et l'affichage des images similaires (par l'image entière ou par sous-région/ROI).
+ */
 import { ref, watch} from "vue"
 import axios from "axios"
 
+// Paramètres reçus par le composant
 const props = defineProps<{
-  imageId: number | null
+  imageId: number | null // ID de l'image de référence pour la recherche
 }>()
 
-const similarImages = ref<{id:number,score:number}[]>([])
-const simCount = ref(5)
-const descriptor = ref("rgb")
-const error = ref("")
+// --- Variables d'état générales ---
+const similarImages = ref<{id:number,score:number}[]>([]) // Liste des résultats de similarité
+const simCount = ref(5) // Nombre limite d'images similaires à retourner
+const descriptor = ref("rgb") // Algorithme de descripteur utilisé (rgb, hsv, gradient)
+const error = ref("") // Message d'erreur éventuel pour l'utilisateur
 
 // --- Variables pour le ROI (Region Of Interest) ---
-const isRoiMode = ref(false)
-const roiCanvas = ref<HTMLCanvasElement | null>(null)
-const imageRef = ref<HTMLImageElement | null>(null)
+const isRoiMode = ref(false) // Toggle pour l'interface de sélection de zone
+const roiCanvas = ref<HTMLCanvasElement | null>(null) // Référence au canvas de dessin
+const imageRef = ref<HTMLImageElement | null>(null) // Référence à l'élément image affiché
 
+// État de dessin du rectangle de sélection
 const isDrawing = ref(false)
-const startX = ref(0)
-const startY = ref(0)
-const currentW = ref(0)
-const currentH = ref(0)
+const startX = ref(0) // Position de départ en X
+const startY = ref(0) // Position de départ en Y
+const currentW = ref(0) // Largeur actuelle du rectangle
+const currentH = ref(0) // Hauteur actuelle du rectangle
 
-// Fonction classique
+/**
+ * Recherche des similarités sur la totalité de l'image de référence.
+ * Requête l'endpoint backend `/images/{id}/similar` avec les paramètres sélectionnés.
+ */
 const fetchSimilarImages = async () => {
   if (!props.imageId) return
   try {
@@ -37,7 +47,11 @@ const fetchSimilarImages = async () => {
   }
 }
 
-// Nouvelle fonction pour le ROI
+/**
+ * Recherche des similarités sur une sous-partie de l'image (ROI / Region Of Interest).
+ * Fait la conversion entre les pixels d'affichage (canvas) et les pixels réels de l'image source
+ * pour envoyer les bonnes coordonnés de recadrage au backend.
+ */
 const fetchSimilarImagesROI = async () => {
   if (!props.imageId || currentW.value <= 0 || currentH.value <= 0) {
     error.value = "Veuillez dessiner une zone valide sur l'image."
@@ -73,12 +87,20 @@ const fetchSimilarImagesROI = async () => {
   }
 }
 
+/**
+ * Centralise et affiche la gestion des erreurs liées aux appels de l'API.
+ */
 const handleError = (e:any) => {
   if (e.response?.status === 400) error.value = "Descripteur invalide ou zone hors limite"
   else error.value = "Erreur de recherche de similarité"
 }
 
 // --- Logique du Canvas (Le tracé) ---
+
+/**
+ * Superpose parfaitement le canvas sur l'image affichée dans le DOM.
+ * Cette étape est nécessaire pour assurer que la zone dessinée correspond bien à l'image affichée.
+ */
 const matchCanvasSize = () => {
   if (imageRef.value && roiCanvas.value) {
     roiCanvas.value.width = imageRef.value.clientWidth
@@ -87,6 +109,10 @@ const matchCanvasSize = () => {
   }
 }
 
+/**
+ * Bascule l'activation de l'interface de tracé (ROI). 
+ * Ajuste la taille du canvas après l'affichage de l'image et positionne l'écran.
+ */
 const toggleRoiMode = () => {
   isRoiMode.value = !isRoiMode.value
   if (isRoiMode.value) {
@@ -99,6 +125,9 @@ const toggleRoiMode = () => {
   }
 }
 
+/**
+ * Efface le tracé du rectangle précédent sur le canvas.
+ */
 const clearCanvas = () => {
   const ctx = roiCanvas.value?.getContext('2d')
   if (ctx && roiCanvas.value) {
@@ -106,6 +135,10 @@ const clearCanvas = () => {
   }
 }
 
+/**
+ * Événement déclenché lors du début du clic (pression) sur le canvas.
+ * Enregistre le point de départ du rectangle de sélection.
+ */
 const onMouseDown = (e: MouseEvent) => {
   isDrawing.value = true
   startX.value = e.offsetX
@@ -114,6 +147,10 @@ const onMouseDown = (e: MouseEvent) => {
   currentH.value = 0
 }
 
+/**
+ * Événement déclenché lors du déplacement de la souris sur le canvas.
+ * Redessine dynamiquement le rectangle englobant (rouge transparent) pour visualiser la sélection.
+ */
 const onMouseMove = (e: MouseEvent) => {
   if (!isDrawing.value || !roiCanvas.value) return
   const ctx = roiCanvas.value.getContext('2d')
@@ -131,6 +168,10 @@ const onMouseMove = (e: MouseEvent) => {
   ctx.strokeRect(startX.value, startY.value, currentW.value, currentH.value)
 }
 
+/**
+ * Événement de fin de clic (relâchement ou sortie de zone).
+ * Si la sélection s'est faite "à l'envers", normalise les coordonnées et les dimensions.
+ */
 const onMouseUp = () => {
   isDrawing.value = false
   // Si on a dessiné à l'envers (vers le haut/gauche), on corrige les coordonnées
@@ -138,6 +179,10 @@ const onMouseUp = () => {
   if (currentH.value < 0) { startY.value += currentH.value; currentH.value = Math.abs(currentH.value) }
 }
 
+/**
+ * Observe les changements de l'ID de l'image (si on sélectionne une autre image dans la galerie par ex).
+ * Réinitialise les résultats et masque le mode ROI.
+ */
 watch(() => props.imageId, () => {
   similarImages.value = []
   isRoiMode.value = false
