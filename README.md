@@ -29,6 +29,8 @@ Fichiers principaux :
 - `backend/src/main/java/pdl/backend/Dao.java` : interface générique d’accès aux données.
 - `backend/src/main/java/pdl/backend/ImageDao.java` : implémentation du DAO (BDD + disque). Création de la base, indexation au démarrage, CRUD et suppression.
 - `backend/src/main/java/pdl/backend/ImageController.java` : contrôleur REST exposant les endpoints (upload, liste, suppression, recherche, métadonnées).
+- `backend/src/main/java/pdl/backend/controllers/AuthController.java` : gestion de l'inscription et la connexion (sessions/cookies).
+- `backend/src/main/java/pdl/backend/controllers/SocialController.java` : interactions sociales (commentaires et likes).
 - `backend/src/main/resources/application.yaml` : configuration Spring Boot (connexion BDD, limitations de taille, port). Utilise les variables d’environnement définies dans `backend/.env`.
 
 Tests :
@@ -49,6 +51,14 @@ Le dossier d’images runtime (indexé au démarrage) se trouve dans `backend/im
 - `GET /images/keywords` : liste de tous les mots-clés existants.
 - `POST /images/search` : recherche combinée (ID / nom / mot-clé) avec filtres.
 - `GET /images/{id}/similar?descriptor=[rgb|hsv|gradient]&number=...` : renvoie les images les plus proches selon les vecteurs (pgvector).
+
+#### `AuthController` & `SocialController` (nouveautés)
+- `POST /auth/register` : création d'un nouveau compte utilisateur.
+- `POST /auth/login` : authentification et création d'une session.
+- `POST /images/{id}/comments` : ajouter un commentaire sur une image.
+- `GET /images/{id}/comments` : lister les commentaires d'une image.
+- `POST /images/{id}/like` : ajouter ou retirer un "like" sur une image (bouton toggle).
+- `GET /images/{id}/likes/count` : obtenir le nombre total de likes d'une image.
 
 ### Recherche de similarité d’images (pgvector)
 
@@ -82,6 +92,7 @@ Fichiers principaux :
 - `frontend/src/main.ts` : initialisation de l’application Vue.
 - `frontend/src/App.vue` : composant racine.
 - `frontend/src/components/Home.vue` : composant principal contenant la galerie, l’upload, la recherche et les actions (suppression, ajout de mots-clés, etc.).
+- `frontend/src/components/Paint.vue` : studio de dessin créatif intégré (choix de couleurs, taille de pinceau, gomme, historique undo/redo, téléchargement local et sauvegarde directe en galerie).
 - `frontend/vite.config.ts` : configuration du proxy pour rediriger les appels vers le backend (`localhost:8080`).
 
 ---
@@ -176,6 +187,8 @@ Main files:
 - `backend/src/main/java/pdl/backend/Dao.java`: generic data access interface.
 - `backend/src/main/java/pdl/backend/ImageDao.java`: DAO implementation (DB + disk). Initializes database and indexes images on startup.
 - `backend/src/main/java/pdl/backend/ImageController.java`: REST controller (upload, list, delete, search, metadata).
+- `backend/src/main/java/pdl/backend/controllers/AuthController.java`: handles user registration and login sessions.
+- `backend/src/main/java/pdl/backend/controllers/SocialController.java`: handles comments and likes.
 - `backend/src/main/resources/application.yaml`: Spring configuration (DB connection, file size limits, server port). Uses env variables from `backend/.env`.
 
 Tests:
@@ -191,6 +204,7 @@ Main files:
 - `frontend/src/main.ts`: Vue app bootstrap.
 - `frontend/src/App.vue`: root component.
 - `frontend/src/components/Home.vue`: main UI component (gallery, upload, search, delete, keywords).
+- `frontend/src/components/Paint.vue`: built-in drawing studio (brush size, colors, eraser, undo/redo history, local download, and direct save to gallery).
 - `frontend/vite.config.ts`: proxy settings to forward API calls to backend (`localhost:8080`).
 
 ---

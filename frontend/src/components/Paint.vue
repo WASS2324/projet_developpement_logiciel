@@ -122,6 +122,33 @@ const saveImage = async () => {
     }
   }, 'image/png')
 }
+
+const downloadImage = () => {
+  if (!canvasRef.value) return
+
+  //Convert canva into image (blob)
+  canvasRef.value.toBlob((blob) => {
+    if (!blob) return
+
+    // Create a temporary URL for the blob
+    const url = window.URL.createObjectURL(blob)
+
+    // Create a link <a> to download
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'dessin_' + Date.now() + '.png' // File name
+
+    // Simulate the click to trigger the download
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    // Free up memory
+    window.URL.revokeObjectURL(url)
+  }, 'image/png')
+}
+
+
 </script>
 
 <template>
@@ -148,6 +175,7 @@ const saveImage = async () => {
         <button @click="tool = 'eraser'" class="btn-tool" :class="{active: tool === 'eraser'}" title="Gomme"> <i class="fa-solid fa-eraser"></i></button>
         <button @click="clearCanvas" class="btn-clear" title="Tout effacer"><i class="fa-solid fa-trash-can"></i></button>
         <button @click="saveImage" class="btn-save" title="Sauvegarder"><i class="fa-solid fa-paper-plane"></i></button>
+        <button @click="downloadImage" class="btn-download" title="Télécharger"><i class="fa-solid fa-download"></i></button>
       </div>
     </div>
     
