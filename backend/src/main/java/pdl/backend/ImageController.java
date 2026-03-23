@@ -28,6 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Contrôleur REST principal gérant les opérations CRUD et les traitements sur les images.
+ */
 @RestController
 public class ImageController {
 
@@ -310,6 +313,19 @@ public class ImageController {
     }
   }
 
+  /**
+   * Renvoie les images les plus similaires à une région spécifique (ROI) d'une image de référence,
+   * en utilisant les vecteurs de caractéristiques stockés.
+   *
+   * @param id Identifiant de l'image de référence
+   * @param x Coordonnée X du coin supérieur gauche de la région d'intérêt
+   * @param y Coordonnée Y du coin supérieur gauche de la région d'intérêt
+   * @param w Largeur de la région d'intérêt
+   * @param h Hauteur de la région d'intérêt
+   * @param number Nombre maximum de résultats renvoyés
+   * @param descriptor Type de vecteur utilisé (rgb, hsv, gradient)
+   * @return Liste JSON d'objets {id, score} triés par similarité, ou 400 BAD REQUEST en cas d'erreur
+   */
   @RequestMapping(value = "/images/{id}/similar-roi", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getSimilarImagesROI(
           @PathVariable long id,
