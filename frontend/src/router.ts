@@ -5,8 +5,18 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
     name: "home",
-    component: () => import("./components/ImageGallery.vue"),
+    component: () => import("./HomePage.vue"),
   },
+  {
+    path: "/paint",
+    name: "paint",
+    component: () => import("./PaintPage.vue"),
+  },
+  {
+    path: "/login",
+    name: "login",
+    component: () => import("./SignInUpPage.vue"),
+  }
 ];
 
 const router = createRouter({

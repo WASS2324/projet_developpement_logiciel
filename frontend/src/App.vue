@@ -1,28 +1,26 @@
 <script setup lang="ts">
-import ImageUpload from './components/ImageUpload.vue'
-import Paint from './components/Paint.vue'
-import ImageGallery from './components/ImageGallery.vue'
 import ThemeToggle from './components/ThemeToggle.vue'
 </script>
 
 <template>
   <div id="app">
-    <div class="header-bar">
+    <header class="header-bar">
+      <nav class="main-nav">
+        <router-link to="/">Galerie</router-link>
+        <router-link to="/paint">Dessiner</router-link>
+        <router-link to="/login">Se connecter</router-link>
+      </nav>
       <ThemeToggle />
-    </div>
+    </header>
 
-    <ImageUpload />
-    <hr />
-    <Paint />
-    <hr />
-    <ImageGallery />
-    <hr />
-    
+    <main>
+      <router-view />
+    </main>
   </div>
 </template>
 
 <style>
-/* Global body styles for scrollbars and background outside #app if needed */
+/* Global body styles */
 body.night-mode-body {
   background-color: #1a1a1a;
   color: #e0e0e0;
@@ -43,7 +41,27 @@ body.night-mode-body {
 
 .header-bar {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 20px;
+  justify-content: space-between; /* Espace entre le menu et le bouton thème */
+  align-items: center;
+  margin-bottom: 30px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #ccc;
+}
+
+.main-nav {
+  display: flex;
+  gap: 20px;
+}
+
+/* Style basique pour les liens de navigation */
+.main-nav a {
+  text-decoration: none;
+  color: inherit;
+  font-weight: bold;
+}
+
+/* Classe automatiquement ajoutée par Vue Router sur la page active */
+.main-nav a.router-link-active {
+  color: #42b983; /* Vert Vue.js par exemple */
 }
 </style>
