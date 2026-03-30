@@ -29,7 +29,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Contrôleur REST principal gérant les opérations CRUD et les traitements sur les images.
+ * Contrôleur REST principal gérant les opérations CRUD et les traitements sur
+ * les images.
  */
 @RestController
 public class ImageController {
@@ -46,11 +47,12 @@ public class ImageController {
     this.userRepository = userRepository;
   }
 
-/**
+  /**
    * Renvoie le binaire d'une image.
    *
    * @param id Identifiant de l'image
-   * @return ResponseEntity contenant le flux binaire (image/jpeg ou image/png) ou 404 si l'image n'existe pas
+   * @return ResponseEntity contenant le flux binaire (image/jpeg ou image/png) ou
+   *         404 si l'image n'existe pas
    */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
       MediaType.IMAGE_PNG_VALUE })
@@ -64,7 +66,7 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
+  /**
    * Supprime une image (BDD + fichier disque).
    *
    * @param id Identifiant de l'image à supprimer
@@ -72,10 +74,12 @@ public class ImageController {
    */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-    
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
     Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-    if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     User user = userOpt.get();
 
     return imageDao.retrieve(id)
@@ -89,17 +93,19 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
+  /**
    * Upload d'une image (JPEG/PNG) via un formulaire multipart.
    *
-   * @param file Fichier envoyé par le client
+   * @param file               Fichier envoyé par le client
    * @param redirectAttributes non utilisé (nécessaire pour Spring Multipart)
    * @return 201 si créé, 415 si type non supporté, 500 en cas d'erreur interne
    */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
       RedirectAttributes redirectAttributes, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
 
     if (!MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())
         && !MediaType.IMAGE_PNG_VALUE.equals(file.getContentType())) {
@@ -108,12 +114,13 @@ public class ImageController {
 
     try {
       Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-      if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+      if (!userOpt.isPresent())
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
       User user = userOpt.get();
 
       Image img = new Image(file.getOriginalFilename(), file.getBytes());
       img.setUserId(user.getId());
-      
+
       System.out.println("Uploaded image data length: " + img.getData().length + " for user: " + user.getUsername());
       imageDao.create(img);
       return ResponseEntity.status(HttpStatus.CREATED).build();
@@ -123,7 +130,7 @@ public class ImageController {
     }
   }
 
-/**
+  /**
    * Renvoie la liste des images avec leurs mots-clés.
    *
    * @return Liste JSON {id, name, keywords[]}
@@ -146,7 +153,7 @@ public class ImageController {
     return nodes;
   }
 
-/**
+  /**
    * Retourne des métadonnées (dimensions, mots-clés, etc.) pour une image.
    *
    * @param id Identifiant de l'image
@@ -174,10 +181,10 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
+  /**
    * Ajoute un mot-clé à une image existante.
    *
-   * @param id Identifiant de l'image
+   * @param id  Identifiant de l'image
    * @param tag Mot-clé à ajouter
    * @return 204 si le mot-clé a été ajouté, 404 si l'image n'existe pas
    */
@@ -190,12 +197,13 @@ public class ImageController {
     return ResponseEntity.noContent().build();
   }
 
-/**
+  /**
    * Supprime un mot-clé associé à une image.
    *
-   * @param id Identifiant de l'image
+   * @param id  Identifiant de l'image
    * @param tag Mot-clé à supprimer
-   * @return 204 si supprimé, 400 si le mot-clé n'existe pas, 404 si l'image n'existe pas
+   * @return 204 si supprimé, 400 si le mot-clé n'existe pas, 404 si l'image
+   *         n'existe pas
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
   public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
@@ -208,7 +216,7 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
+  /**
    * Renvoie tous les mots-clés enregistrés en base (sans doublons).
    *
    * @return liste de mots-clés
@@ -219,7 +227,7 @@ public class ImageController {
     return imageDao.getAllKeywords();
   }
 
-/**
+  /**
    * Recherche d'images (par ID, nom et mot-clé) selon les options fournies.
    *
    * @param body Map contenant :
@@ -250,8 +258,10 @@ public class ImageController {
       if (searchId) {
         try {
           long queryId = Long.parseLong(query);
-          if (img.getId() == queryId) return true;
-        } catch (NumberFormatException ignored) {}
+          if (img.getId() == queryId)
+            return true;
+        } catch (NumberFormatException ignored) {
+        }
       }
       // Recherche par nom
       if (searchName && img.getName() != null &&
@@ -271,20 +281,22 @@ public class ImageController {
     return ResponseEntity.ok(nodes);
   }
 
-/**
+  /**
    * Renvoie les images les plus similaires à une image donnée,
-   * en utilisant les vecteurs de caractéristiques stockés dans PostgreSQL (pgvector).
+   * en utilisant les vecteurs de caractéristiques stockés dans PostgreSQL
+   * (pgvector).
    *
-   * @param id Identifiant de l'image de référence
-   * @param number Nombre maximum de résultats renvoyés
+   * @param id         Identifiant de l'image de référence
+   * @param number     Nombre maximum de résultats renvoyés
    * @param descriptor Type de vecteur utilisé (rgb, hsv, gradient)
-   * @return Liste JSON d'objets {id, score} triés par similarité (score + faible = plus proche)
+   * @return Liste JSON d'objets {id, score} triés par similarité (score + faible
+   *         = plus proche)
    */
   @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getSimilarImages(
-          @PathVariable long id,
-          @RequestParam(name = "number", defaultValue = "5") int number,
-          @RequestParam(name = "descriptor") String descriptor) {
+      @PathVariable long id,
+      @RequestParam(name = "number", defaultValue = "5") int number,
+      @RequestParam(name = "descriptor") String descriptor) {
 
     if (!imageDao.retrieve(id).isPresent()) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -292,74 +304,80 @@ public class ImageController {
 
     String descLower = descriptor.toLowerCase();
     if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient")) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
     }
 
     try {
-        java.util.List<java.util.Map<String, Object>> similarImages = imageDao.getSimilarImages(id, number, descriptor);
+      java.util.List<java.util.Map<String, Object>> similarImages = imageDao.getSimilarImages(id, number, descriptor);
 
-        ArrayNode nodes = mapper.createArrayNode();
-        for (java.util.Map<String, Object> row : similarImages) {
-            com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
-            obj.put("id", ((Number) row.get("id")).longValue());
-            obj.put("score", ((Number) row.get("distance")).doubleValue());
-        }
+      ArrayNode nodes = mapper.createArrayNode();
+      for (java.util.Map<String, Object> row : similarImages) {
+        com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+        obj.put("id", ((Number) row.get("id")).longValue());
+        obj.put("score", ((Number) row.get("distance")).doubleValue());
+      }
 
-        return ResponseEntity.ok(nodes);
+      return ResponseEntity.ok(nodes);
 
     } catch (Exception e) {
-        e.printStackTrace();
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      e.printStackTrace();
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
 
   /**
-   * Renvoie les images les plus similaires à une région spécifique (ROI) d'une image de référence,
+   * Renvoie les images les plus similaires à une région spécifique (ROI) d'une
+   * image de référence,
    * en utilisant les vecteurs de caractéristiques stockés.
    *
-   * @param id Identifiant de l'image de référence
-   * @param x Coordonnée X du coin supérieur gauche de la région d'intérêt
-   * @param y Coordonnée Y du coin supérieur gauche de la région d'intérêt
-   * @param w Largeur de la région d'intérêt
-   * @param h Hauteur de la région d'intérêt
-   * @param number Nombre maximum de résultats renvoyés
+   * @param id         Identifiant de l'image de référence
+   * @param x          Coordonnée X du coin supérieur gauche de la région
+   *                   d'intérêt
+   * @param y          Coordonnée Y du coin supérieur gauche de la région
+   *                   d'intérêt
+   * @param w          Largeur de la région d'intérêt
+   * @param h          Hauteur de la région d'intérêt
+   * @param number     Nombre maximum de résultats renvoyés
    * @param descriptor Type de vecteur utilisé (rgb, hsv, gradient)
-   * @return Liste JSON d'objets {id, score} triés par similarité, ou 400 BAD REQUEST en cas d'erreur
+   * @return Liste JSON d'objets {id, score} triés par similarité, ou 400 BAD
+   *         REQUEST en cas d'erreur
    */
   @RequestMapping(value = "/images/{id}/similar-roi", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getSimilarImagesROI(
-          @PathVariable long id,
-          @RequestParam int x,
-          @RequestParam int y,
-          @RequestParam int w,
-          @RequestParam int h,
-          @RequestParam(name = "number", defaultValue = "5") int number,
-          @RequestParam(name = "descriptor") String descriptor) {
+      @PathVariable long id,
+      @RequestParam int x,
+      @RequestParam int y,
+      @RequestParam int w,
+      @RequestParam int h,
+      @RequestParam(name = "number", defaultValue = "5") int number,
+      @RequestParam(name = "descriptor") String descriptor) {
 
     // 1. Vérifier que l'image source existe
     Optional<Image> imgOpt = imageDao.retrieve(id);
-    if (!imgOpt.isPresent()) return ResponseEntity.notFound().build();
+    if (!imgOpt.isPresent())
+      return ResponseEntity.notFound().build();
 
     try {
-        // 2. Calculer le vecteur uniquement pour la zone sélectionnée (ROI)
-        float[] roiVector = BoofCVEvaluator.getHistogramROI(imgOpt.get().getData(), x, y, w, h, descriptor);
+      // 2. Calculer le vecteur uniquement pour la zone sélectionnée (ROI)
+      float[] roiVector = BoofCVEvaluator.getHistogramROI(imgOpt.get().getData(), x, y, w, h, descriptor);
 
-        if (roiVector.length == 0) return ResponseEntity.badRequest().body("Erreur lors du découpage ou descripteur invalide");
+      if (roiVector.length == 0)
+        return ResponseEntity.badRequest().body("Erreur lors du découpage ou descripteur invalide");
 
-        // 3. Demander au DAO de trouver les images proches de ce vecteur
-        List<Map<String, Object>> similarImages = imageDao.getSimilarImagesByVector(roiVector, number, descriptor);
+      // 3. Demander au DAO de trouver les images proches de ce vecteur
+      List<Map<String, Object>> similarImages = imageDao.getSimilarImagesByVector(roiVector, number, descriptor);
 
-        ArrayNode nodes = mapper.createArrayNode();
-        for (Map<String, Object> row : similarImages) {
-            com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
-            obj.put("id", ((Number) row.get("id")).longValue());
-            obj.put("score", ((Number) row.get("distance")).doubleValue());
-        }
-        return ResponseEntity.ok(nodes);
+      ArrayNode nodes = mapper.createArrayNode();
+      for (Map<String, Object> row : similarImages) {
+        com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+        obj.put("id", ((Number) row.get("id")).longValue());
+        obj.put("score", ((Number) row.get("distance")).doubleValue());
+      }
+      return ResponseEntity.ok(nodes);
 
     } catch (Exception e) {
-        e.printStackTrace();
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      e.printStackTrace();
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
 
