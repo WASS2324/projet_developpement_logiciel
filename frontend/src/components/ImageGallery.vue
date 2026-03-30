@@ -3,6 +3,8 @@ import { ref, watch, onMounted } from "vue"
 import axios from "axios"
 import ImageKeywords from './ImageKeywords.vue'
 import ImageSimilarity from './ImageSimilarity.vue'
+import ImageSocial from './ImageSocial.vue'
+import { isAuthenticated} from '../auth'
 
 interface Image {
   id: number
@@ -183,11 +185,15 @@ watch(selectedId, () => {
           class="selected-image-main"
         />
         <ImageKeywords :imageId="selectedId" />
+        
       </div>
-
+      <template v-if="isAuthenticated">
+          <ImageSocial :imageId="selectedId" />
+        </template>
       <hr class="preview-divider" />
 
       <ImageSimilarity :imageId="selectedId" />
+      
     </div>
   </div>
 
