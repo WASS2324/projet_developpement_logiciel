@@ -118,7 +118,13 @@ public class ImageController {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
       User user = userOpt.get();
 
-      Image img = new Image(file.getOriginalFilename(), file.getBytes());
+      String originalName = file.getOriginalFilename(); // on récupère le nom du fichier
+      if (originalName == null || originalName.isBlank()) {
+        return ResponseEntity.badRequest().body("Nom de fichier invalide");
+      }
+      // On extrait uniquement le nom final du fichier, sans les chemins relatifs
+      String safeName = java.nio.file.Paths.get(originalName).getFileName().toString();
+      Image img = new Image(safeName, file.getBytes());
       img.setUserId(user.getId());
 
       System.out.println("Uploaded image data length: " + img.getData().length + " for user: " + user.getUsername());
