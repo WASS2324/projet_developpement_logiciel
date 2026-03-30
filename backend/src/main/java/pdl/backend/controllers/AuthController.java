@@ -7,6 +7,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 import pdl.backend.DTO.LoginRequest;
 import pdl.backend.DTO.RegisterRequest;
 import pdl.backend.services.UserService;
@@ -59,5 +61,40 @@ public class AuthController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid username or password");
         }
+    }
+
+    /**
+     * Déconnecte l'utilisateur actuel et invalide sa session.
+     * Cette méthode utilise les outils de Spring Security pour nettoyer
+     * le contexte de sécurité en cours et invalider explicitement la session HTTP.
+     *
+     * @return 200 OK avec un message de succès confirmant la déconnexion.
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        // Nettoie l'authentification active dans le contexte
+        SecurityContextHolder.clearContext();
+        
+        // Supprime le contexte de session (invalide l'accès)
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            attributes.removeAttribute("SPRING_SECURITY_CONTEXT", RequestAttributes.SCOPE_SESSION);
+        }
+        
+        return ResponseEntity.ok("Déconnexion réussie");
+    }
+
+    /**
+     * Vérifie si le client appelant possède une session Spring Security active.
+     * Interrogé par le frontend pour maintenir la synchronisation de l'état
+     * d'authentification avec la réalité du serveur, sans dépendre du cache local.
+     *
+     * @return 200 OK avec un objet JSON indiquant l'état, ex: {"authenticated": true}.
+     */
+    @GetMapping("/status")
+    public ResponseEntity<?> getStatus() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean authenticated = auth != null && auth.isAuthenticated() && !auth.getPrincipal().equals("anonymousUser");
+        return ResponseEntity.ok(java.util.Collections.singletonMap("authenticated", authenticated));
     }
 }

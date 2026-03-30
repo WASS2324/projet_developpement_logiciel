@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
+import { isAuthenticated } from '../auth';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const ctx = ref<CanvasRenderingContext2D | null>(null); //paint context
@@ -12,6 +13,7 @@ const message = ref(''); //message state
 const tool = ref<'pen' | 'eraser' | 'fill'>('pen')
 const undoStack = ref<ImageData[]>([])
 const redoStack = ref<ImageData[]>([])
+const isFullscreen = ref(false)
 
 onMounted(() => {
   if (canvasRef.value) {
@@ -50,8 +52,8 @@ const draw = (e: MouseEvent) => {
   // Allows to draw exactly under the mouse regardless of the scale
   const rect = canvasRef.value.getBoundingClientRect()
   // calculating the scale factor between the canvas and the display
-  const scaleX = Math.floor(canvasRef.value.width / rect.width)
-  const scaleY = Math.floor(canvasRef.value.height / rect.height)
+  const scaleX = canvasRef.value.width / rect.width
+  const scaleY = canvasRef.value.height / rect.height
   const x = (e.clientX - rect.left) * scaleX
   const y = (e.clientY - rect.top) * scaleY
 
@@ -273,7 +275,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="paint-container">
+  <div class="paint-container" :class="{ 'fullscreen-mode': isFullscreen }">
     <h2>Créer un dessin</h2>
     
     <div class="controls">
@@ -295,8 +297,9 @@ onUnmounted(() => {
         <button @click="tool = 'pen'" class="btn-tool" :class="{active: tool === 'pen'}" title="Pinceau"> <i class="fa-solid fa-pen"></i></button>
         <button @click="tool = 'eraser'" class="btn-tool" :class="{active: tool === 'eraser'}" title="Gomme"> <i class="fa-solid fa-eraser"></i></button>
         <button @click="tool = 'fill'" class="btn-tool" :class="{active: tool === 'fill'}" title="Remplissage (Pot de peinture)"> <i class="fa-solid fa-fill-drip"></i></button>
+        <button @click="isFullscreen = !isFullscreen" class="btn-tool" :class="{active: isFullscreen}" title="Plein écran"><i class="fa-solid" :class="isFullscreen ? 'fa-compress' : 'fa-expand'"></i></button>
         <button @click="clearCanvas" class="btn-clear" title="Tout effacer"><i class="fa-solid fa-trash-can"></i></button>
-        <button @click="saveImage" class="btn-save" title="Sauvegarder"><i class="fa-solid fa-paper-plane"></i></button>
+        <button v-if="isAuthenticated" @click="saveImage" class="btn-save" title="Sauvegarder"><i class="fa-solid fa-paper-plane"></i></button>
         <button @click="downloadImage" class="btn-download" title="Télécharger"><i class="fa-solid fa-download"></i></button>
       </div>
     </div>
@@ -503,5 +506,56 @@ body.night-mode-body .btn-save {
 }
 body.night-mode-body .btn-save:hover {
   background-color: #234c26;
+}
+
+/* Plein écran */
+.paint-container.fullscreen-mode {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 10px;
+  background-color: #f9f9f9;
+  z-index: 9999;
+  box-sizing: border-box;
+}
+
+body.night-mode-body .paint-container.fullscreen-mode {
+  background-color: #121212;
+}
+
+.paint-container.fullscreen-mode h2 {
+  display: none;
+}
+
+.paint-container.fullscreen-mode .canvas-wrapper {
+  flex-grow: 1;
+  width: 100%;
+  border: none;
+  background-color: transparent;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 10px;
+  height: calc(100vh - 120px);
+}
+
+.paint-container.fullscreen-mode canvas {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+body.night-mode-body .paint-container.fullscreen-mode canvas {
+  border-color: #555;
 }
 </style>

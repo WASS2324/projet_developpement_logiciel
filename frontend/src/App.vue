@@ -1,5 +1,16 @@
 <script setup lang="ts">
+import axios from 'axios'
 import ThemeToggle from './components/ThemeToggle.vue'
+import { checkAuthStatus, isAuthenticated } from './auth'
+
+const logout = async () => {
+  try {
+    await axios.post('/auth/logout')
+  } catch (e) {
+    console.error(e)
+  }
+  checkAuthStatus()
+}
 </script>
 
 <template>
@@ -8,7 +19,12 @@ import ThemeToggle from './components/ThemeToggle.vue'
       <nav class="main-nav">
         <router-link to="/">Galerie</router-link>
         <router-link to="/paint">Dessiner</router-link>
-        <router-link to="/login">Se connecter</router-link>
+        <template v-if="!isAuthenticated">
+          <router-link to="/login">Se connecter</router-link>
+        </template>
+        <template v-else>
+          <a href="#" @click.prevent="logout" class="logout-link">Se déconnecter</a>
+        </template>
       </nav>
       <ThemeToggle />
     </header>

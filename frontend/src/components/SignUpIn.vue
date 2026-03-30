@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
+import { checkAuthStatus } from '../auth'
 
 const router = useRouter()
 
@@ -31,6 +32,8 @@ const handleSubmit = async () => {
         username: username.value,
         password: password.value
       })
+      // Au lieu d'un simple "true", on interroge le serveur pour valider la session JSESSIONID
+      await checkAuthStatus()
       successMessage.value = 'Connexion réussie ! Redirection...'
       
       // Redirection après succès

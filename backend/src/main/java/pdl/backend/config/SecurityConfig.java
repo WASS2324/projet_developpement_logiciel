@@ -18,12 +18,11 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .securityContext(context -> context.requireExplicitSave(false)) // Autorise l'enregistrement de JSESSIONID magique
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/register", "/auth/login").permitAll()
-                        .requestMatchers("/images/**").authenticated()
-                        .anyRequest().authenticated())
-                .httpBasic(basic -> {
-                });
+                        .requestMatchers("/auth/register", "/auth/login", "/auth/logout", "/auth/status").permitAll()
+                        .requestMatchers("/images", "/images/**").authenticated()
+                        .anyRequest().authenticated());
 
         return http.build();
     }
