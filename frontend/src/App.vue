@@ -23,6 +23,7 @@ const logout = async () => {
           <router-link to="/login">Se connecter</router-link>
         </template>
         <template v-else>
+          <router-link to="/profile">Profil</router-link>
           <a href="#" @click.prevent="logout" class="logout-link">Se déconnecter</a>
         </template>
       </nav>

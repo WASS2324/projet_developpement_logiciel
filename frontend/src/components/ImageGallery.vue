@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from "vue"
+import { ref, onMounted, computed, onUnmounted } from "vue"
 import api from '../services/api'
-import ImageKeywords from './ImageKeywords.vue'
-import ImageSimilarity from './ImageSimilarity.vue'
-import ImageSocial from './ImageSocial.vue'
+import ImageInfos from './ImageInfos.vue'
 import { isAuthenticated} from '../auth'
 
 interface Image {
@@ -20,12 +18,31 @@ const searchById = ref(true)
 const searchByName = ref(true)
 const searchByKeyword = ref(true)
 
-const uploadMessage = ref("")
+const currentPage = ref(1)
+const itemsPerPage = 20
+
+const visibleImages = computed(() => {
+  return images.value.slice(0, currentPage.value * itemsPerPage)
+})
+
+const handleScroll = () => {
+  // on regarde si on est proche du bas de la page
+  const scrollY = window.scrollY
+  const documentHeight = document.documentElement.scrollHeight
+  const windowHeight = window.innerHeight
+  
+  if (scrollY + windowHeight >= documentHeight - 300) {
+    if (visibleImages.value.length < images.value.length) {
+      currentPage.value++
+    }
+  }
+}
 
 const fetchImages = async () => {
   try {
     const response = await api.get("/images")
     images.value = response.data
+    currentPage.value = 1
   } catch (error) {
     console.error("Erreur récupération images:", error)
   }
@@ -51,61 +68,20 @@ const searchImages = async () => {
     images.value = ids.map(
       id => all.find(img => img.id === id) ?? { id, name: `Image ${id}` }
     )
+    currentPage.value = 1
 
   } catch (error) {
     console.error("Erreur recherche:", error)
   }
 }
 
-const deleteImage = async () => {
-  if (!selectedId.value) return
+onMounted(() => {
+  fetchImages()
+  window.addEventListener("scroll", handleScroll)
+})
 
-  try {
-    await api.delete(`/images/${selectedId.value}`)
-
-    uploadMessage.value = "Image supprimée avec succès"
-
-    selectedId.value = null
-    fetchImages()
-
-  } catch {
-    uploadMessage.value = "Erreur suppression"
-  }
-}
-
-const downloadImage = async () => {
-  if (!selectedId.value) return
-
-  try {
-    const response = await api.get(`/images/${selectedId.value}`, {
-      responseType: "blob"
-    })
-
-    const url = window.URL.createObjectURL(new Blob([response.data]))
-
-    const link = document.createElement("a")
-    link.href = url
-
-    const img = images.value.find(i => i.id === selectedId.value)
-    const fileName = img?.name || `image_${selectedId.value}.jpg`
-
-    link.setAttribute("download", fileName)
-
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-
-    window.URL.revokeObjectURL(url)
-
-  } catch {
-    uploadMessage.value = "Erreur téléchargement"
-  }
-}
-
-onMounted(fetchImages)
-
-watch(selectedId, () => {
-  uploadMessage.value = ""
+onUnmounted(() => {
+  window.removeEventListener("scroll", handleScroll)
 })
 </script>
 
@@ -143,7 +119,7 @@ watch(selectedId, () => {
 
     <div class="image-grid">
       <div 
-        v-for="image in (images as Image[])" 
+        v-for="image in (visibleImages as Image[])" 
         :key="image.id" 
         class="image-card"
         :class="{ 'is-selected': selectedId === image.id }"
@@ -160,57 +136,20 @@ watch(selectedId, () => {
   </div>
 
   <div class="gallery-right" v-if="selectedId">
-    <div class="image-preview sticky-preview">
-      <h3>Image sélectionnée</h3>
-
-      <div class="action-buttons">
-        <button
-          class="delete-btn"
-          @click="deleteImage"
-        >
-          Supprimer
-        </button>
-
-        <button
-          class="download-btn"
-          @click="downloadImage"
-        >
-          Télécharger
-        </button>
-      </div>
-
-      <div class="preview-details">
-        <img
-          :src="`/images/${selectedId}`"
-          class="selected-image-main"
-        />
-        <ImageKeywords :imageId="selectedId" />
-        
-      </div>
-    
-      <ImageSocial :imageId="selectedId" />
-      
-      <hr class="preview-divider" />
-
-      <ImageSimilarity :imageId="selectedId" />
-      
-    </div>
+    <ImageInfos
+      :imageId="selectedId"
+      :imageName="images.find(img => img.id === selectedId)?.name || 'image.jpg'"
+      @deleted="() => { selectedId = null; fetchImages() }"
+    />
   </div>
 
 </div>
-
-<p v-if="uploadMessage" :class="{ 'success-msg': uploadMessage.includes('succès'), 'error-msg': uploadMessage.includes('Erreur') }">
-{{ uploadMessage }}
-</p>
 
 </div>
 
 </template>
 
 <style scoped>
-.success-msg { color: green; }
-.error-msg { color: red; }
-
 .search-input {
   flex: 1;
   padding: 8px;
@@ -241,31 +180,7 @@ watch(selectedId, () => {
   align-items: center;
 }
 
-.delete-btn {
-  background-color: #ff4d4f;
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.delete-btn:hover { background-color: #ff7875; }
 
-.action-buttons {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.download-btn {
-  background-color: #1890ff;
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.download-btn:hover { background-color: #40a9ff; }
 
 .reset-btn {
   background-color: transparent;
@@ -292,22 +207,7 @@ watch(selectedId, () => {
   flex-shrink: 0;
 }
 
-.sticky-preview {
-  position: sticky;
-  top: 1.5rem;
-  max-height: calc(100vh - 3rem);
-  overflow-y: auto;
-  padding-right: 0.5rem;
-}
 
-/* Custom scrollbar for sticky preview if needed */
-.sticky-preview::-webkit-scrollbar {
-  width: 6px;
-}
-.sticky-preview::-webkit-scrollbar-thumb {
-  background: rgba(136, 136, 136, 0.2);
-  border-radius: 10px;
-}
 
 .image-grid {
   display: grid;
@@ -398,78 +298,11 @@ body.night-mode-body button:not(.delete-btn):not(.download-btn):hover {
     background-color: #444;
 }
 
-.image-preview {
-   background: rgba(255, 255, 255, 0.05);
-   border: 1px solid rgba(136, 136, 136, 0.2);
-   padding: 1.5rem;
-   border-radius: 16px;
-}
-
-body.night-mode-body .image-preview {
-  background: rgba(30, 41, 59, 0.4);
-}
-
-.preview-details {
-  display: flex;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-  align-items: flex-start;
-}
-
-.selected-image-main {
-  width: 280px;
-  flex-shrink: 0;
-  object-fit: contain;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-}
-
-.preview-details > :not(.selected-image-main) {
-  flex: 1;
-  min-width: 0;
-}
-
-.preview-divider {
-  border: 0;
-  height: 1px;
-  background: rgba(136, 136, 136, 0.2);
-  margin: 1.5rem 0;
-}
-
-@media (max-width: 1400px) {
-  .preview-details {
-    flex-direction: column;
-  }
-  .selected-image-main {
-    width: 100%;
-    max-height: 300px;
-  }
-}
-
 @media (max-width: 1100px) {
   .gallery-main-layout {
     flex-direction: column;
   }
   .gallery-right {
-    width: 100%;
-  }
-  .sticky-preview {
-    position: static;
-    max-height: none;
-  }
-  .preview-details {
-    flex-direction: row; /* Allow side-by-side again when column is full width */
-  }
-  .selected-image-main {
-    width: 300px;
-  }
-}
-
-@media (max-width: 700px) {
-  .preview-details {
-    flex-direction: column;
-  }
-  .selected-image-main {
     width: 100%;
   }
 }

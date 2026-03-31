@@ -16,6 +16,11 @@ const routes: Array<RouteRecordRaw> = [
     path: "/login",
     name: "login",
     component: () => import("./SignInUpPage.vue"),
+  },
+  {
+    path: "/profile",
+    name: "profile",
+    component: () => import("./ProfilePage.vue"),
   }
 ];
 
