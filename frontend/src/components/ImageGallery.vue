@@ -187,9 +187,9 @@ watch(selectedId, () => {
         <ImageKeywords :imageId="selectedId" />
         
       </div>
-      <template v-if="isAuthenticated">
-          <ImageSocial :imageId="selectedId" />
-        </template>
+    
+      <ImageSocial :imageId="selectedId" />
+      
       <hr class="preview-divider" />
 
       <ImageSimilarity :imageId="selectedId" />

@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 @EnableWebSecurity
@@ -21,7 +22,8 @@ public class SecurityConfig {
                 .securityContext(context -> context.requireExplicitSave(false)) // Autorise l'enregistrement de JSESSIONID magique
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/register", "/auth/login", "/auth/logout", "/auth/status").permitAll()
-                        .requestMatchers("/images", "/images/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/images", "/images/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/images", "/images/**").authenticated()
                         .anyRequest().authenticated());
 
         return http.build();

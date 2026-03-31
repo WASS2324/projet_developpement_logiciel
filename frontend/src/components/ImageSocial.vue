@@ -19,6 +19,7 @@ const errorMsg = ref("")
 const showComments = ref(false)
 const likeCount = ref(0)
 const isLiking = ref(false)
+const isLikedByMe = ref(false)
 
 const loadLikes = async () => {
   if (!props.imageId) return
@@ -30,18 +31,36 @@ const loadLikes = async () => {
   }
 }
 
-// Fonction simple pour ajouter un like sans optimisme complexe
-const addLike = async () => {
+const loadLikeState = async () => {
+  if (!props.imageId || !isAuthenticated.value) {
+    isLikedByMe.value = false
+    return
+  }
+  try {
+    const res = await axios.get(`/images/${props.imageId}/like/state`)
+    isLikedByMe.value = res.data
+  } catch (e) {
+    console.error("Erreur récupération état du like", e)
+  }
+}
+
+// Utilisation du statut isLikedByMe renvoyé par le backend
+const toggleLike = async () => {
   if (!isAuthenticated.value || isLiking.value) return
   isLiking.value = true
   
   try {
-    await axios.post(`/images/${props.imageId}/like`)
-    await loadLikes()
+    if (isLikedByMe.value) {
+      await axios.delete(`/images/${props.imageId}/like`)
+      isLikedByMe.value = false
+    } else {
+      await axios.post(`/images/${props.imageId}/like`)
+      isLikedByMe.value = true
+    }
   } catch (e) {
-    console.error("Erreur lors de l'ajout du like", e)
-    // Si la requête échoue, on ne fait rien de complexe pour l'instant
+    console.error("Erreur ajout/retrait de like", e)
   } finally {
+    await loadLikes()
     isLiking.value = false
   }
 }
@@ -83,8 +102,17 @@ const formatDate = (dateStr: string) => {
 
 watch(() => props.imageId, () => {
   loadLikes()
+  loadLikeState()
   if (showComments.value) loadComments()
 }, { immediate: true })
+
+watch(isAuthenticated, (val) => {
+  if (val) {
+    loadLikeState()
+  } else {
+    isLikedByMe.value = false
+  }
+})
 
 watch(showComments, (val) => {
   if (val) loadComments()
@@ -94,8 +122,8 @@ watch(showComments, (val) => {
 <template>
   <div class="social-section">
     <div class="social-header">
-      <button class="like-btn" @click="addLike" :disabled="!isAuthenticated || isLiking" :title="isAuthenticated ? 'Aimer cette image' : 'Connectez-vous pour aimer'">
-        <i class="fa-solid fa-heart liked-icon"></i>
+      <button class="like-btn" @click="toggleLike" :disabled="!isAuthenticated || isLiking" :title="isAuthenticated ? 'Aimer cette image' : 'Connectez-vous pour aimer'">
+        <i class="fa-solid fa-heart" :class="{'liked-icon': isLikedByMe}"></i>
         <span class="like-count">{{ likeCount }}</span>
       </button>
       
@@ -105,9 +133,19 @@ watch(showComments, (val) => {
       </button>
     </div>
     
+      
     <div v-if="showComments" class="comments-container">
+      <div class="add-comment-box" v-if="isAuthenticated">
+        <textarea v-model="newComment" placeholder="Écrire un commentaire..." rows="2"></textarea>
+        <button @click="addComment" :disabled="!newComment.trim()" class="submit-btn">
+          Envoyer <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+      <p v-else class="login-prompt">Connectez-vous pour participer à la discussion.</p>
+      
       <p v-if="loading" class="loading-state">Chargement...</p>
       <p v-if="errorMsg" class="error-msg">{{ errorMsg }}</p>
+      
       
       <div v-else class="comments-list">
         <p v-if="comments.length === 0" class="no-comments">Aucun commentaire pour le moment.</p>
@@ -121,13 +159,6 @@ watch(showComments, (val) => {
         </div>
       </div>
       
-      <div class="add-comment-box" v-if="isAuthenticated">
-        <textarea v-model="newComment" placeholder="Écrire un commentaire..." rows="2"></textarea>
-        <button @click="addComment" :disabled="!newComment.trim()" class="submit-btn">
-          Envoyer <i class="fa-solid fa-paper-plane"></i>
-        </button>
-      </div>
-      <p v-else class="login-prompt">Connectez-vous pour participer à la discussion.</p>
     </div>
   </div>
 </template>

@@ -38,3 +38,4 @@ frontend/yarn-error.log*
 # Fichiers d'environnement local (si besoin)
 frontend/.env.local
 frontend/.env.*.local
+backend/.env

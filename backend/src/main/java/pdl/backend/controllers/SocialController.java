@@ -93,6 +93,15 @@ public class SocialController {
      * @param authentication Informations d'authentification de l'utilisateur
      * @return 201 CREATED avec le commentaire créé, 400 BAD REQUEST si le contenu est vide, ou 401 UNAUTHORIZED si non connecté
      */
+
+    @GetMapping("/like/state")
+    public ResponseEntity<Boolean> getLikeState(@PathVariable long id, Authentication authentication) {
+        Optional<User> userOpt = getAuthenticatedUser(authentication);
+        if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        
+        return ResponseEntity.ok(imageDao.isLiked(userOpt.get().getId(), id));
+    }
+    
     @PostMapping("/comments")
     public ResponseEntity<?> addComment(@PathVariable long id, @RequestBody Map<String, String> body, Authentication authentication) {
         Optional<User> userOpt = getAuthenticatedUser(authentication);
