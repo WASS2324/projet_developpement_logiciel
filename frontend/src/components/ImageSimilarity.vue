@@ -154,12 +154,14 @@ watch(() => props.imageId, () => {
         <input type="number" v-model.number="simCount" min="1" max="50" />
       </label>
 
+
       <label>
         Descripteur
         <select v-model="descriptor">
           <option value="rgb">RGB 3D</option>
           <option value="hsv">HSV</option>
           <option value="gradient">Gradient</option>
+          <option value="ai">Intelligence Artificielle (ResNet50)</option>
         </select>
       </label>
 

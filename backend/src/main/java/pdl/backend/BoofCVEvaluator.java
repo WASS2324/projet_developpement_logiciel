@@ -213,6 +213,7 @@ public class BoofCVEvaluator {
                 case "rgb" -> getRGBHistogram(croppedBytes);
                 case "hsv" -> getHSVHistogram(croppedBytes);
                 case "gradient" -> getGradientHistogram(croppedBytes);
+                case "ai" -> AIEvaluator.getAIVector(croppedBytes);
                 default -> {
                     System.out.println("Erreur : Descripteur inconnu : " + descriptor);
                     yield new float[0];
