@@ -56,7 +56,10 @@ public class ImageController {
    * @return ResponseEntity contenant le flux binaire (image/jpeg ou image/png) ou
    *         404 si l'image n'existe pas
    */
-  @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
+  // ici j'ai fait une petite modification j'ai mis un regex pour que l'id soit
+  // un entier 0 a 9 et + donc ça veut dire qu'on peut le refaire plusieurs fois (
+  // 99 11 ect ect)
+  @RequestMapping(value = "/images/{id:[0-9]+}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
       MediaType.IMAGE_PNG_VALUE })
   public ResponseEntity<?> getImage(@PathVariable long id) {
     return imageDao.retrieve(id)
@@ -129,7 +132,8 @@ public class ImageController {
       // Validation binaire (Magic Bytes) via le DAO
       if (!imageDao.isValidImageBytes(file.getBytes())) {
         log.warn("Tentative d'upload d'un fichier invalide par {}", user.getUsername());
-        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body("Signature de fichier invalide (Magic Bytes)");
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body("Signature de fichier invalide (Magic Bytes)");
       }
 
       Image img = new Image(safeName, file.getBytes());
@@ -165,6 +169,50 @@ public class ImageController {
     });
 
     return nodes;
+  }
+
+  /**
+   * Renvoie la liste des images appartenant à l'utilisateur authentifié.
+   *
+   * @return Liste JSON {id, name, keywords[]}
+   */
+  // création d'une méthode get pour récupérer les images de l'utilisateur qui
+  // reponds au besoin crée pour samir,
+  // ce qu'on fait c'est qu'on verifie qu'un utilisateur est bien connecté, dans
+  // le cas contraire, on retourne 401 UNAUTHORIZED
+  // ensuite on recupere l'utilisateur et on parcours toutes les images et on
+  // ajoute
+  // dans un tableau json les images qui appartiennent à l'utilisateur
+  // et on retourne 200 OK
+  // en gros on recupere les images de l'utilisateur et on les retourne sous forme
+  // de json
+  @RequestMapping(value = "/images/mine", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> getUserImages(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    User user = userOpt.get();
+
+    ArrayNode nodes = mapper.createArrayNode();
+    imageDao.retrieveAll().stream()
+        .filter(img -> img.getUserId() != null && img.getUserId().equals(user.getId()))
+        .forEach(img -> {
+          com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+          obj.put("id", img.getId());
+          obj.put("name", img.getName());
+
+          ArrayNode keywordsNode = mapper.createArrayNode();
+          img.getKeywords().forEach(keywordsNode::add);
+          obj.set("keywords", keywordsNode);
+        });
+
+    return ResponseEntity.ok(nodes);
   }
 
   /**
