@@ -195,11 +195,14 @@ public class ImageController {
    * @return 204 si le mot-clé a été ajouté, 404 si l'image n'existe pas
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-    
+  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag,
+      Authentication authentication) {
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
     Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-    if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     User user = userOpt.get();
 
     Optional<Image> imgOpt = imageDao.retrieve(id);
@@ -225,11 +228,14 @@ public class ImageController {
    *         n'existe pas
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
-  public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+  public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag,
+      Authentication authentication) {
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
     Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-    if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     User user = userOpt.get();
 
     return imageDao.retrieve(id).map(img -> {
