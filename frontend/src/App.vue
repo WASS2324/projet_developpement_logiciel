@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios from 'axios'
-import ThemeToggle from './components/ThemeToggle.vue'
+import ThemeToggle from './components/ui/ThemeToggle.vue'
 import { checkAuthStatus, isAuthenticated } from './auth'
 
 const logout = async () => {

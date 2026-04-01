@@ -84,7 +84,7 @@ public class ImageDao implements Dao<Image> , InitializingBean {
        jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18) , ai_desc vector(1000), user_id bigint REFERENCES users(id) ON DELETE CASCADE, user_id bigint) " // on
                                                                                                                                                                             // rajoute
-                                                                                                                                                                            // widh
+                                                                                                                                                                        // widh
                                                                                                                                                                             // et
                                                                                                                                                                             // int
                                                                                                                                                                             // pour
@@ -93,6 +93,19 @@ public class ImageDao implements Dao<Image> , InitializingBean {
                                                                                                                                                                             // recherches
                                                                                                                                                                             // plus
                                                                                                                                                                             // efficaces
+        );
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18) , ai_desc vector(1000), user_id bigint REFERENCES users(id) ON DELETE CASCADE, user_id bigint) " // on
+                                                                                                                                                                            // rajoute
+                                                                                                                                                                        // widh
+                                                                                                                                                                            // et
+                                                                                                                                                                            // int
+                                                                                                                                                                            // pour
+                                                                                                                                                                            // effectuer
+                                                                                                                                                                            // des
+                                                                                                                                                                            // recherches
+                                                                                                                                                                            // plus
+                                                                                                                                                                  // efficaces
         );
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import api from '../services/api'
-import ImageUpload from './ImageUpload.vue'
-import ImageGallery from './ImageGallery.vue'
+import api from '../../services/api'
+import ImageUpload from '../gallery/ImageUpload.vue'
+import ImageGallery from '../gallery/ImageGallery.vue'
 
 const name = ref('')
 const email = ref('')

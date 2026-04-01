@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import api from '../services/api'
+import api from '../../services/api'
 import { useRouter } from 'vue-router'
-import { checkAuthStatus } from '../auth'
+import { checkAuthStatus } from '../../auth'
 
 const router = useRouter()
 

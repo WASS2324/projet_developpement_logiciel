@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, onUnmounted } from "vue"
-import api from '../services/api'
+import api from '../../services/api'
 import ImageInfos from './ImageInfos.vue'
-import { isAuthenticated} from '../auth'
 
 interface Image {
   id: number

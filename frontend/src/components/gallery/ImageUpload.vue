@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import api from '../services/api'
+import api from '../../services/api'
 
 const selectedFile = ref<File | null>(null)
 const uploadMessage = ref('')

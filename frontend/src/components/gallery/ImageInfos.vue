@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import api from '../services/api'
+import api from '../../services/api'
 import ImageKeywords from './ImageKeywords.vue'
 import ImageSimilarity from './ImageSimilarity.vue'
 import ImageSocial from './ImageSocial.vue'

@@ -1,0 +1,26 @@
+{
+  "nav": {
+    "home": "Explorer",
+    "paint": "Créer",
+    "profile": "Espace Perso",
+    "login": "Connexion",
+    "logout": "Quitter"
+  },
+  "gallery": {
+    "title": "Toutes les œuvres",
+    "mine": "Mes Publications",
+    "favorites": "Coups de ❤️",
+    "search_placeholder": "Rechercher une pépite...",
+    "empty": "Le néant absolu. Aucune image ici.",
+    "delete": "Détruire",
+    "download": "Sauvegarder",
+    "comments": "Discussions"
+  },
+  "auth": {
+    "welcome": "Heureux de vous revoir",
+    "join": "Rejoignez l'aventure",
+    "email": "Email",
+    "password": "Mot de passe",
+    "submit": "Entrer"
+  }
+}

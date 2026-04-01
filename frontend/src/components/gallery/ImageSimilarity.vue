@@ -4,7 +4,7 @@
  * Gère la recherche et l'affichage des images similaires (par l'image entière ou par sous-région/ROI).
  */
 import { ref, watch} from "vue"
-import api from '../services/api'
+import api from '../../services/api'
 
 // Paramètres reçus par le composant
 const props = defineProps<{

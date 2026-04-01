@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import api from '../services/api';
-import { isAuthenticated } from '../auth';
+import api from '../../services/api';
+import { isAuthenticated } from '../../auth';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const ctx = ref<CanvasRenderingContext2D | null>(null); //paint context

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import axios from 'axios'
-import { isAuthenticated } from '../auth'
+import { isAuthenticated } from '../../auth'
 
 const props = defineProps<{ imageId: number }>()
 
