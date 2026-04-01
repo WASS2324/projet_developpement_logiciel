@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from "vue"
-import axios from "axios"
+import api from '../services/api'
 import ImageKeywords from './ImageKeywords.vue'
 import ImageSimilarity from './ImageSimilarity.vue'
 import ImageSocial from './ImageSocial.vue'
@@ -24,7 +24,7 @@ const uploadMessage = ref("")
 
 const fetchImages = async () => {
   try {
-    const response = await axios.get("/images")
+    const response = await api.get("/images")
     images.value = response.data
   } catch (error) {
     console.error("Erreur récupération images:", error)
@@ -38,7 +38,7 @@ const searchImages = async () => {
   }
 
   try {
-    const response = await axios.post("/images/search", {
+    const response = await api.post("/images/search", {
       query: searchQuery.value,
       searchId: searchById.value,
       searchName: searchByName.value,
@@ -61,7 +61,7 @@ const deleteImage = async () => {
   if (!selectedId.value) return
 
   try {
-    await axios.delete(`/images/${selectedId.value}`)
+    await api.delete(`/images/${selectedId.value}`)
 
     uploadMessage.value = "Image supprimée avec succès"
 
@@ -77,7 +77,7 @@ const downloadImage = async () => {
   if (!selectedId.value) return
 
   try {
-    const response = await axios.get(`/images/${selectedId.value}`, {
+    const response = await api.get(`/images/${selectedId.value}`, {
       responseType: "blob"
     })
 

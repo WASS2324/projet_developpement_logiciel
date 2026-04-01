@@ -25,5 +25,7 @@ public class User {
 
     /** Mot de passe haché de l'utilisateur pour des raisons de sécurité. */
     @Column(nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore // on rajoute cette ligne pour indiquer au framework de ne pas envoyer
+                                                 // le mdp dans les reponses json
     private String passwordHash;
 }

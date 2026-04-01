@@ -24,7 +24,8 @@ import com.pgvector.PGvector;
 /**
  * Data Access Object (DAO) pour la gestion des images.
  * <p>
- * Cette classe gère la persistance en base (PostgreSQL) et le stockage des fichiers
+ * Cette classe gère la persistance en base (PostgreSQL) et le stockage des
+ * fichiers
  * d'images sur disque. Elle maintient également un cache mémoire (HashMap) pour
  * accélérer les lectures.
  */
@@ -37,16 +38,19 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     // Le cache mémoire (HashMap)
     private final Map<Long, Image> images = new HashMap<>();
 
-    // Le dossier de stockage des fichiers (dossier runtime, relatif au dossier depuis lequel le serveur est lancé)
+    // Le dossier de stockage des fichiers (dossier runtime, relatif au dossier
+    // depuis lequel le serveur est lancé)
     public static String IMAGE_DIR = "images/";
 
-/**
+    /**
      * Called by Spring after bean construction.
      *
      * Cette méthode :
-     * - crée les tables nécessaires (`images`, `image_keywords`) et tente d'activer l'extension pgvector,
+     * - crée les tables nécessaires (`images`, `image_keywords`) et tente d'activer
+     * l'extension pgvector,
      * - charge les images déjà présentes sur disque dans le cache mémoire,
-     * - indexe automatiquement les nouveaux fichiers ajoutés dans le dossier d'images.
+     * - indexe automatiquement les nouveaux fichiers ajoutés dans le dossier
+     * d'images.
      *
      * @throws Exception si une erreur se produit lors de l'initialisation
      */
@@ -60,29 +64,31 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // ==========================================================================================
         // 1. Création de la table si elle n'existe pas
         // INFO: BoofCV vs pgvector (Besoin 3)
-        // - BoofCV : Le "moteur mathématique". Il va lire les pixels de l'image et l'analyser pour extraire ses caractéristiques sous forme d'un tableau de nombres (un vecteur).
-        // - pgvector : Le "moteur de stockage". C'est une extension PostgreSQL qui permet de stocker ces vecteurs géants et surtout de faire des recherches ultra-rapides pour trouver les vecteurs "les plus proches" mathématiquement (recherche de similarité).
+        // - BoofCV : Le "moteur mathématique". Il va lire les pixels de l'image et
+        // l'analyser pour extraire ses caractéristiques sous forme d'un tableau de
+        // nombres (un vecteur).
+        // - pgvector : Le "moteur de stockage". C'est une extension PostgreSQL qui
+        // permet de stocker ces vecteurs géants et surtout de faire des recherches
+        // ultra-rapides pour trouver les vecteurs "les plus proches" mathématiquement
+        // (recherche de similarité).
         // Les deux travaillent donc ensemble !
         try {
             jdbcTemplate.execute(
                     "CREATE EXTENSION IF NOT EXISTS vector" // on
             );
         } catch (Exception e) {
-            System.err.println(" Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
+            System.err.println(
+                    " Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
-       jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18))" // on
-                                                                                                                                                                            // rajoute
-                                                                                                                                                                            // widh
-                                                                                                                                                                            // et
-                                                                                                                                                                            // int
-                                                                                                                                                                            // pour
-                                                                                                                                                                            // effectuer
-                                                                                                                                                                            // des
-                                                                                                                                                                            // recherches
-                                                                                                                                                                            // plus
-                                                                                                                                                                            // efficaces
-        );
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18), user_id bigint)");
+        // Assurer que la colonne user_id existe si la table a été créée précédemment
+        // sans elle
+        try {
+            jdbcTemplate.execute("ALTER TABLE images ADD COLUMN IF NOT EXISTS user_id bigint");
+        } catch (Exception e) {
+            // Ignorer si déjà présent ou autre erreur non critique
+        }
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
         jdbcTemplate.execute(
@@ -209,7 +215,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         }
     }
 
-/**
+    /**
      * Crée une nouvelle image :
      * - sauvegarde le fichier dans le dossier de stockage,
      * - calcule les caractéristiques (dimensions, vecteurs),
@@ -222,7 +228,12 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     public void create(final Image img) {
         // Sauvegarde du fichier binaire sur le disque avec son nom original AVANT
         // l'insertion en BDD
-        try (FileOutputStream fos = new FileOutputStream(IMAGE_DIR + img.getName())) {
+        if (!isValidImageBytes(img.getData())) {
+            throw new IllegalArgumentException(
+                    "Les données de l'image sont invalides.  format du fichier non supporté : " + img.getName());
+        }
+
+        try (FileOutputStream fos = new FileOutputStream(getSafePath(img.getName()).toFile())) {
             fos.write(img.getData());
         } catch (IOException e) {
             e.printStackTrace();
@@ -296,7 +307,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         images.put(img.getId(), img);
     }
 
-/**
+    /**
      * Récupère une image par son ID depuis le cache mémoire.
      *
      * @param id Identifiant de l'image
@@ -307,7 +318,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         return Optional.ofNullable(images.get(id));
     }
 
-/**
+    /**
      * Récupère toutes les images présentes dans le cache mémoire.
      *
      * @return liste de toutes les images
@@ -317,7 +328,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         return new ArrayList<>(images.values());
     }
 
-/**
+    /**
      * Supprime une image :
      * - efface la ligne dans la base,
      * - supprime le fichier du disque,
@@ -341,10 +352,10 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         images.remove(img.getId());
     }
 
-/**
+    /**
      * Mise à jour d'une image (non implémenté dans cette version).
      *
-     * @param img Image modifiée
+     * @param img    Image modifiée
      * @param params Paramètres de mise à jour (non utilisés)
      */
     @Override
@@ -352,10 +363,10 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         // Non implémenté
     }
 
-/**
+    /**
      * Ajoute un mot-clé à une image en base et dans le cache.
      *
-     * @param id Identifiant de l'image
+     * @param id      Identifiant de l'image
      * @param keyword Mot-clé à ajouter
      */
     public void addKeyword(long id, String keyword) {
@@ -365,10 +376,11 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             img.getKeywords().add(keyword);
         }
     }
-/**
+
+    /**
      * Supprime un mot-clé d'une image.
      *
-     * @param id Identifiant de l'image
+     * @param id      Identifiant de l'image
      * @param keyword Mot-clé à supprimer
      */
     public void removeKeyword(long id, String keyword) {
@@ -389,11 +401,12 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
 
     /**
-     * Recherche en mémoire sur base des critères fournis (nom, format, mots-clés, taille).
+     * Recherche en mémoire sur base des critères fournis (nom, format, mots-clés,
+     * taille).
      *
-     * @param name   Filtre sur le nom du fichier (contenu)
-     * @param size   Filtre sur la largeur ou hauteur (recherche exacte)
-     * @param format Filtre sur l'extension/type (ex: "png")
+     * @param name     Filtre sur le nom du fichier (contenu)
+     * @param size     Filtre sur la largeur ou hauteur (recherche exacte)
+     * @param format   Filtre sur l'extension/type (ex: "png")
      * @param keywords Liste de mots-clés devant être présents
      * @return liste d'images correspondant aux critères
      */
@@ -422,35 +435,46 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             return true;
         }).collect(Collectors.toList());
     }
+
     /**
-     * Recherche les images les plus similaires à l'image donnée selon un vecteur de descripteurs.
+     * Recherche les images les plus similaires à l'image donnée selon un vecteur de
+     * descripteurs.
      *
-     * @param id Identifiant de l'image de référence
-     * @param limit Nombre maximum de résultats
+     * @param id             Identifiant de l'image de référence
+     * @param limit          Nombre maximum de résultats
      * @param descriptorType "rgb", "hsv" ou "gradient"
      * @return Liste de maps [id, distance] triées par proximité
      */
     public List<Map<String, Object>> getSimilarImages(long id, int limit, String descriptorType) {
         String column;
-        switch(descriptorType.toLowerCase()) {
-            case "rgb": column = "rgb_desc"; break;
-            case "hsv": column = "hsv_desc"; break;
-            case "gradient": column = "grad_desc"; break;
-            default: throw new IllegalArgumentException("Descripteur inconnu");
+        switch (descriptorType.toLowerCase()) {
+            case "rgb":
+                column = "rgb_desc";
+                break;
+            case "hsv":
+                column = "hsv_desc";
+                break;
+            case "gradient":
+                column = "grad_desc";
+                break;
+            default:
+                throw new IllegalArgumentException("Descripteur inconnu");
         }
 
         // L'opérateur <-> de pgvector calcule la distance mathématique la plus courte
         String sql = "SELECT id, " + column + " <-> (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
-                     "FROM images WHERE id != ? " +
-                     "ORDER BY distance ASC LIMIT ?";
+                "FROM images WHERE id != ? " +
+                "ORDER BY distance ASC LIMIT ?";
 
         return jdbcTemplate.queryForList(sql, id, id, limit);
     }
+
     /**
-     * Recherche les images les plus proches d'un vecteur donné (utilisé pour le ROI).
+     * Recherche les images les plus proches d'un vecteur donné (utilisé pour le
+     * ROI).
      */
     public List<Map<String, Object>> getSimilarImagesByVector(float[] vector, int limit, String descriptorType) {
-        String column = switch(descriptorType.toLowerCase()) {
+        String column = switch (descriptorType.toLowerCase()) {
             case "rgb" -> "rgb_desc";
             case "hsv" -> "hsv_desc";
             case "gradient" -> "grad_desc";
@@ -464,7 +488,8 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
 
     public void addLike(long userId, long imageId) {
-        jdbcTemplate.update("INSERT INTO user_favorites (user_id, image_id) VALUES (?, ?) ON CONFLICT DO NOTHING", userId, imageId);
+        jdbcTemplate.update("INSERT INTO user_favorites (user_id, image_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                userId, imageId);
     }
 
     public void removeLike(long userId, long imageId) {
@@ -472,12 +497,45 @@ public class ImageDao implements Dao<Image>, InitializingBean {
     }
 
     public boolean isLiked(long userId, long imageId) {
-        Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM user_favorites WHERE user_id = ? AND image_id = ?", Integer.class, userId, imageId);
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM user_favorites WHERE user_id = ? AND image_id = ?", Integer.class, userId,
+                imageId);
         return count != null && count > 0;
     }
 
     public long getLikeCount(long imageId) {
-        Long count = jdbcTemplate.queryForObject("SELECT count(*) FROM user_favorites WHERE image_id = ?", Long.class, imageId);
+        Long count = jdbcTemplate.queryForObject("SELECT count(*) FROM user_favorites WHERE image_id = ?", Long.class,
+                imageId);
         return count != null ? count : 0;
+    }
+
+    private boolean isValidImageBytes(byte[] data) {
+        if (data == null || data.length < 4) {
+            return false; // première barrière de sécurité : pas de données ou trop peu de données
+            // un fichier .JPEG et PNG font au moins 4 octets
+        }
+
+        // JPEG : FF D8 FF
+        if (data[0] == (byte) 0xFF && data[1] == (byte) 0xD8 && data[2] == (byte) 0xFF) {
+            return true;
+        }
+        // PNG : 89 50 4E 47
+        if (data[0] == (byte) 0x89 && data[1] == (byte) 0x50 && data[2] == (byte) 0x4E && data[3] == (byte) 0x47) {
+            return true;
+        }
+        return false;
+    }
+
+    private java.nio.file.Path getSafePath(String filename) {
+        java.nio.file.Path base = java.nio.file.Paths.get(IMAGE_DIR).toAbsolutePath().normalize();// ici on normalise le
+                                                                                                  // chemin pour éviter
+                                                                                                  // les attaques par
+                                                                                                  // traversée de
+                                                                                                  // répertoire
+        java.nio.file.Path resolved = base.resolve(filename).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new SecurityException("Tentative d'accès hors répertoire autorisé" + filename);
+        }
+        return resolved;
     }
 }
