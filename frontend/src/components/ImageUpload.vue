@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import axios from 'axios'
+import api from '../services/api'
 
 const selectedFile = ref<File | null>(null)
 const uploadMessage = ref('')
@@ -17,7 +17,7 @@ const uploadImage = async () => {
   formData.append('file', selectedFile.value)
 
   try {
-    await axios.post('/images', formData)
+    await api.post('/images', formData)
     uploadMessage.value = "Image uploadée avec succès !"
   } catch {
     uploadMessage.value = "Erreur lors de l'upload de l'image."

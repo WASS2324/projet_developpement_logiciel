@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue"
-import axios from "axios"
+import api from '../services/api'
 
 const props = defineProps<{
   imageId: number | null
@@ -14,7 +14,7 @@ const fetchKeywords = async () => {
   if (!props.imageId) return
 
   try {
-    const response = await axios.get(`/images`)
+    const response = await api.get(`/images`)
     const img = response.data.find((i:any) => i.id === props.imageId)
     keywords.value = img?.keywords ?? []
   } catch {
@@ -26,7 +26,7 @@ const addKeyword = async () => {
   if (!props.imageId || !newKeyword.value.trim()) return
 
   try {
-    await axios.put(`/images/${props.imageId}/keywords`, null, {
+    await api.put(`/images/${props.imageId}/keywords`, null, {
       params: { tag: newKeyword.value.trim() }
     })
 
@@ -42,7 +42,7 @@ const removeKeyword = async (tag:string) => {
   if (!props.imageId) return
 
   try {
-    await axios.delete(`/images/${props.imageId}/keywords`, {
+    await api.delete(`/images/${props.imageId}/keywords`, {
       params: { tag }
     })
 

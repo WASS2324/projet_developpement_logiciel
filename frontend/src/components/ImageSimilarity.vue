@@ -4,7 +4,7 @@
  * Gère la recherche et l'affichage des images similaires (par l'image entière ou par sous-région/ROI).
  */
 import { ref, watch} from "vue"
-import axios from "axios"
+import api from '../services/api'
 
 // Paramètres reçus par le composant
 const props = defineProps<{
@@ -38,7 +38,7 @@ const fetchSimilarImages = async () => {
   try {
     error.value = ""
     similarImages.value = []
-    const response = await axios.get(`/images/${props.imageId}/similar`, {
+    const response = await api.get(`/images/${props.imageId}/similar`, {
       params: { number: simCount.value, descriptor: descriptor.value }
     })
     similarImages.value = response.data
@@ -74,7 +74,7 @@ const fetchSimilarImagesROI = async () => {
   try {
     error.value = ""
     similarImages.value = []
-    const response = await axios.get(`/images/${props.imageId}/similar-roi`, {
+    const response = await api.get(`/images/${props.imageId}/similar-roi`, {
       params: {
         x: realX, y: realY, w: realW, h: realH,
         number: simCount.value, descriptor: descriptor.value

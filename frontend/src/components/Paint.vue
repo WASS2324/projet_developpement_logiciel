@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import axios from 'axios';
+import api from '../services/api';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const ctx = ref<CanvasRenderingContext2D | null>(null); //paint context
@@ -208,7 +208,7 @@ const saveImage = async () => {
     formData.append('file', blob, 'dessin_' + Date.now() + '.png')
 
     try {
-      await axios.post('/images', formData)
+      await api.post('/images', formData)
       message.value = "Dessin sauvegardé avec succès ! Rechargez la page pour le voir."
       
       // Nettoyage après sauvegarde

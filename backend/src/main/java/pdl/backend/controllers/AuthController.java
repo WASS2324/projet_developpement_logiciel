@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 import pdl.backend.DTO.LoginRequest;
 import pdl.backend.DTO.RegisterRequest;
 import pdl.backend.services.UserService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 /**
  * Contrôleur REST gérant l'authentification et l'inscription des utilisateurs.
@@ -54,12 +58,18 @@ public class AuthController {
      *         invalides.
      */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest request,
+            HttpServletResponse response) {
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
-            SecurityContextHolder.getContext().setAuthentication(authentication); // on envoie le token à Spring
-                                                                                  // Security
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authentication);
+            SecurityContextHolder.setContext(context);
+
+            HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
+            repo.saveContext(context, request, response); // on envoie le token à Spring
+                                                          // Security
             // on envoie le token au frontend
             return ResponseEntity.ok("Login successful");
         } catch (Exception e) {
@@ -72,11 +82,8 @@ public class AuthController {
      * 
      * @return 200 OK en cas de succès.
      */
-    @PostMapping("/logout")
-    public ResponseEntity<String> logout() { // cette méthode est inutile car le logout est géré par Spring Security
-        // tout va se faire sur le frontend et SecurityContextHolder.clearContext();
-        // dans le fichier SecurityConfig.java
-        return ResponseEntity.ok("Logout successful");
-
-    }
+    // ce commentaire est pour @SAMIR supression de la méthode logout car le logout
+    // est géré par Spring Security le logout est geré sur le fichier
+    // sécurityconfig, il n'atteindra jamsi l'API on supprime la session avant même
+    // d'atteindre l'API
 }

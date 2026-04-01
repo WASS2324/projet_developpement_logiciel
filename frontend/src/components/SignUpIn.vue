@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import axios from 'axios'
+import api from '../services/api'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -27,7 +27,7 @@ const handleSubmit = async () => {
   try {
     if (isLogin.value) {
       // Connexion
-      await axios.post('/auth/login', {
+      await api.post('/auth/login', {
         username: username.value,
         password: password.value
       })
@@ -40,7 +40,7 @@ const handleSubmit = async () => {
       
     } else {
       // Inscription
-      await axios.post('/auth/register', {
+      await api.post('/auth/register', {
         username: username.value,
         email: email.value,
         password: password.value
