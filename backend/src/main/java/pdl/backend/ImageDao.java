@@ -451,17 +451,20 @@ public class ImageDao implements Dao<Image> , InitializingBean {
      */
     public List<Map<String, Object>> getSimilarImages(long id, int limit, String descriptorType) {
         String column;
+        // La magie est ici : on utilise le Cosinus (<=>) pour l'IA, et l'Euclidien (<->) pour les couleurs
+        String operator = descriptorType.equalsIgnoreCase("ai") ? "<=>" : "<->";
+
         switch(descriptorType.toLowerCase()) {
             case "rgb": column = "rgb_desc"; break;
             case "hsv": column = "hsv_desc"; break;
             case "gradient": column = "grad_desc"; break;
+            case "ai": column = "ai_desc"; break;
             default: throw new IllegalArgumentException("Descripteur inconnu");
         }
 
-        // L'opérateur <-> de pgvector calcule la distance mathématique la plus courte
-        String sql = "SELECT id, " + column + " <-> (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
-                "FROM images WHERE id != ? " +
-                "ORDER BY distance ASC LIMIT ?";
+        String sql = "SELECT id, " + column + " " + operator + " (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
+                     "FROM images WHERE id != ? " +
+                     "ORDER BY distance ASC LIMIT ?";
 
         return jdbcTemplate.queryForList(sql, id, id, limit);
     }
@@ -471,17 +474,18 @@ public class ImageDao implements Dao<Image> , InitializingBean {
      * ROI).
      */
     public List<Map<String, Object>> getSimilarImagesByVector(float[] vector, int limit, String descriptorType) {
-        String column = switch (descriptorType.toLowerCase()) {
+        String column = switch(descriptorType.toLowerCase()) {
             case "rgb" -> "rgb_desc";
             case "hsv" -> "hsv_desc";
             case "gradient" -> "grad_desc";
             case "ai" -> "ai_desc";
-
             default -> throw new IllegalArgumentException("Descripteur inconnu");
         };
 
-        // On passe directement le vecteur à pgvector pour la comparaison
-        String sql = "SELECT id, " + column + " <-> ? AS distance FROM images ORDER BY distance ASC LIMIT ?";
+        // Même logique pour la recherche par zone (ROI)
+        String operator = descriptorType.equalsIgnoreCase("ai") ? "<=>" : "<->";
+        
+        String sql = "SELECT id, " + column + " " + operator + " ? AS distance FROM images ORDER BY distance ASC LIMIT ?";
 
         return jdbcTemplate.queryForList(sql, new PGvector(vector), limit);
     }
