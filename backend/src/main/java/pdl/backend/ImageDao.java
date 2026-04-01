@@ -506,6 +506,21 @@ public class ImageDao implements Dao<Image> , InitializingBean {
         return count != null ? count : 0;
     }
 
+    /**
+     * Récupère la liste des images aimées par un utilisateur donné.
+     *
+     * @param userId Identifiant de l'utilisateur
+     * @return Liste d'objets Image
+     */
+    public List<Image> getLikedImages(long userId) {
+        String sql = "SELECT image_id FROM user_favorites WHERE user_id = ?";
+        List<Long> likedIds = jdbcTemplate.queryForList(sql, Long.class, userId);
+        return likedIds.stream()
+                .map(images::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
     public boolean isValidImageBytes(byte[] data) {
         if (data == null || data.length < 4) {
             return false; // première barrière de sécurité : pas de données ou trop peu de données

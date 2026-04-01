@@ -216,6 +216,39 @@ public class ImageController {
   }
 
   /**
+   * Renvoie la liste des images aimées par l'utilisateur authentifié.
+   *
+   * @param authentication Informations d'authentification
+   * @return Liste JSON {id, name, keywords[]}
+   */
+  @RequestMapping(value = "/images/favorites", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> getLikedImages(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    User user = userOpt.get();
+
+    ArrayNode nodes = mapper.createArrayNode();
+    imageDao.getLikedImages(user.getId()).forEach(img -> {
+      com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+      obj.put("id", img.getId());
+      obj.put("name", img.getName());
+
+      ArrayNode keywordsNode = mapper.createArrayNode();
+      img.getKeywords().forEach(keywordsNode::add);
+      obj.set("keywords", keywordsNode);
+    });
+
+    return ResponseEntity.ok(nodes);
+  }
+
+  /**
    * Retourne des métadonnées (dimensions, mots-clés, etc.) pour une image.
    *
    * @param id Identifiant de l'image
