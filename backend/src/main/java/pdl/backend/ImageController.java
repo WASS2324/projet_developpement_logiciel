@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.Authentication;
+import lombok.extern.slf4j.Slf4j;
 import pdl.backend.entities.User;
 import pdl.backend.repositories.UserRepository;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
  * les images.
  */
 @RestController
+@Slf4j
 public class ImageController {
 
   @Autowired
@@ -84,8 +86,8 @@ public class ImageController {
 
     return imageDao.retrieve(id)
         .map(image -> {
-          if (image.getUserId() != null && !image.getUserId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not the owner of this image");
+          if (image.getUserId() == null || !image.getUserId().equals(user.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
           }
           imageDao.delete(image);
           return ResponseEntity.noContent().build();
@@ -124,14 +126,20 @@ public class ImageController {
       }
       // On extrait uniquement le nom final du fichier, sans les chemins relatifs
       String safeName = java.nio.file.Paths.get(originalName).getFileName().toString();
+      // Validation binaire (Magic Bytes) via le DAO
+      if (!imageDao.isValidImageBytes(file.getBytes())) {
+        log.warn("Tentative d'upload d'un fichier invalide par {}", user.getUsername());
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body("Signature de fichier invalide (Magic Bytes)");
+      }
+
       Image img = new Image(safeName, file.getBytes());
       img.setUserId(user.getId());
 
-      System.out.println("Uploaded image data length: " + img.getData().length + " for user: " + user.getUsername());
+      log.info("Upload de l'image {} ({} bytes) par {}", safeName, img.getData().length, user.getUsername());
       imageDao.create(img);
       return ResponseEntity.status(HttpStatus.CREATED).build();
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Erreur lors de l'upload de l'image", e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
@@ -211,8 +219,8 @@ public class ImageController {
     }
     Image img = imgOpt.get();
 
-    if (img.getUserId() != null && !img.getUserId().equals(user.getId())) {
-      return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not the owner of this image");
+    if (img.getUserId() == null || !img.getUserId().equals(user.getId())) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
     imageDao.addKeyword(id, tag);
@@ -239,8 +247,8 @@ public class ImageController {
     User user = userOpt.get();
 
     return imageDao.retrieve(id).map(img -> {
-      if (img.getUserId() != null && !img.getUserId().equals(user.getId())) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not the owner of this image");
+      if (img.getUserId() == null || !img.getUserId().equals(user.getId())) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
       }
       if (!img.getKeywords().contains(tag)) {
         return ResponseEntity.badRequest().build();
@@ -354,7 +362,7 @@ public class ImageController {
       return ResponseEntity.ok(nodes);
 
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Erreur lors de la recherche d'images similaires", e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
@@ -410,7 +418,7 @@ public class ImageController {
       return ResponseEntity.ok(nodes);
 
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Erreur lors de la recherche d'images similaires", e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }

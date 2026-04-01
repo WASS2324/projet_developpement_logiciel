@@ -20,6 +20,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import com.pgvector.PGvector;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Data Access Object (DAO) pour la gestion des images.
@@ -30,7 +31,8 @@ import com.pgvector.PGvector;
  * accélérer les lectures.
  */
 @Repository
-public class ImageDao implements Dao<Image>, InitializingBean {
+@Slf4j
+public class ImageDao implements Dao<Image> , InitializingBean {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -77,8 +79,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                     "CREATE EXTENSION IF NOT EXISTS vector" // on
             );
         } catch (Exception e) {
-            System.err.println(
-                    " Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
+            log.warn("Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18), user_id bigint)");
@@ -135,7 +136,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                     data = Files.readAllBytes(path);
                 }
             } catch (IOException e) {
-                e.printStackTrace();
+                log.error("Erreur lors de la lecture du fichier image: {}", name, e);
             }
 
             Image img = new Image(name, data);
@@ -154,7 +155,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                 hField.set(img, height);
                 img.setUserId(userId);
             } catch (Exception e) {
-                e.printStackTrace();
+                log.error("Erreur lors de l'accès aux champs de l'image (id/width/height)", e);
             }
             return img;
         });
@@ -199,19 +200,15 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                                     // Insertion uniquement en base de données et dans le cache (le fichier est déjà
                                     // sur disque)
                                     indexExistingFile(newImg);
-                                    System.out.println("Image indexée automatiquement : " + filename + " (Nouvel ID: "
-                                            + newImg.getId() + ")");
-
-                                    // NB: On ne supprime plus le fichier original car c'est lui qui sert de source
-                                    // désormais.
+                                    log.info("Image indexée automatiquement : {} (Nouvel ID: {})", filename, newImg.getId());
                                 } catch (IOException e) {
-                                    e.printStackTrace();
+                                    log.error("Erreur lors de l'indexation automatique du fichier: {}", filename, e);
                                 }
                             }
                         }
                     });
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Erreur lors du listage des fichiers pour indexation", e);
         }
     }
 
@@ -236,7 +233,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         try (FileOutputStream fos = new FileOutputStream(getSafePath(img.getName()).toFile())) {
             fos.write(img.getData());
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Erreur lors de l'écriture du fichier sur disque: {}", img.getName(), e);
         }
 
         // On réutilise la méthode d'insertion pour éviter la duplication
@@ -255,7 +252,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
                 height = bimg.getHeight();
             }
         } catch (IOException e) {
-            e.printStackTrace(); // L'image est peut-être corrompue
+            log.error("Erreur lors de la lecture des dimensions de l'image (ImageIO): {}", img.getName(), e);
         }
 
         // Extraction des descripteurs avec BoofCV
@@ -264,7 +261,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         float[] grad = BoofCVEvaluator.getGradientHistogram(img.getData());
 
         if (rgb.length == 0 || hsv.length == 0 || grad.length == 0) {
-            System.err.println("⚠️ Fichier ignoré car ce n'est pas une image lisible : " + img.getName());
+            log.warn("⚠️ Fichier ignoré car ce n'est pas une image lisible : {}", img.getName());
             return; // On annule l'insertion dans la base pour ce mauvais fichier
         }
 
@@ -300,7 +297,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
             idField.setAccessible(true);
             idField.set(img, newId);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Erreur lors de l'assignation de l'ID à l'objet image", e);
         }
 
         // 3. Ajout dans la HashMap pour accès immédiat
@@ -345,7 +342,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         try {
             Files.deleteIfExists(Paths.get(IMAGE_DIR + img.getName()));
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Erreur lors de la suppression du fichier image: {}", img.getName(), e);
         }
 
         // Suppression Cache
@@ -509,7 +506,7 @@ public class ImageDao implements Dao<Image>, InitializingBean {
         return count != null ? count : 0;
     }
 
-    private boolean isValidImageBytes(byte[] data) {
+    public boolean isValidImageBytes(byte[] data) {
         if (data == null || data.length < 4) {
             return false; // première barrière de sécurité : pas de données ou trop peu de données
             // un fichier .JPEG et PNG font au moins 4 octets
