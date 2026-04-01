@@ -10,6 +10,16 @@ interface Image {
   keywords?: string[]
 }
 
+const props = withDefaults(defineProps<{
+  apiEndpoint?: string
+  title?: string
+  hideSearch?: boolean
+}>(), {
+  apiEndpoint: '/images',
+  title: 'Available images',
+  hideSearch: false
+})
+
 const images = ref<Image[]>([])
 const selectedId = ref<number | null>(null)
 
@@ -40,7 +50,7 @@ const handleScroll = () => {
 
 const fetchImages = async () => {
   try {
-    const response = await api.get("/images")
+    const response = await api.get(props.apiEndpoint)
     images.value = response.data
     currentPage.value = 1
   } catch (error) {
@@ -92,9 +102,9 @@ onUnmounted(() => {
 <div class="gallery-main-layout">
   
   <div class="gallery-left">
-    <h2>Available images</h2>
+    <h2 v-if="props.title">{{ props.title }}</h2>
 
-    <div class="search-group">
+    <div class="search-group" v-if="!props.hideSearch">
       <div class="search-bar-row">
         <input
           class="search-input"
