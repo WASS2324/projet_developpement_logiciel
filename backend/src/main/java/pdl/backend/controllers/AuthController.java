@@ -18,6 +18,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import java.util.Collections;
+import java.util.Map;
+import pdl.backend.entities.User;
 
 /**
  * Contrôleur REST gérant l'authentification et l'inscription des utilisateurs.
@@ -84,12 +87,36 @@ public class AuthController {
      * Interrogé par le frontend pour maintenir la synchronisation de l'état
      * d'authentification avec la réalité du serveur, sans dépendre du cache local.
      *
-     * @return 200 OK avec un objet JSON indiquant l'état, ex: {"authenticated": true}.
+     * @return 200 OK avec un objet JSON indiquant l'état, ex: {"authenticated":
+     *         true}.
      */
     @GetMapping("/status")
     public ResponseEntity<?> getStatus() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean authenticated = auth != null && auth.isAuthenticated() && !auth.getPrincipal().equals("anonymousUser");
-        return ResponseEntity.ok(java.util.Collections.singletonMap("authenticated", authenticated));
+        return ResponseEntity.ok(Collections.singletonMap("authenticated", authenticated));
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<?> getProfile() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean authenticated = auth != null && auth.isAuthenticated() && !auth.getPrincipal().equals("anonymousUser");
+
+        if (!authenticated) {
+            return ResponseEntity.ok(Map.of("authenticated", false));
+        }
+
+        String username = auth.getName();
+        try {
+            return userService.getUserByUsername(username)
+                    .map(user -> ResponseEntity.ok(Map.of(
+                            "authenticated", true,
+                            "username", user.getUsername(),
+                            "email", user.getEmail())))
+                    .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Database connection issue", "authenticated", true));
+        }
     }
 }
