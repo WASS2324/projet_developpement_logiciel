@@ -426,8 +426,8 @@ public class ImageController {
     }
 
     String descLower = descriptor.toLowerCase();
-    if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient")) {
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient") && !descLower.equals("ai")) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
     }
 
     try {

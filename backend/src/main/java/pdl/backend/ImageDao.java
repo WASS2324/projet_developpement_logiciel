@@ -81,15 +81,19 @@ public class ImageDao implements Dao<Image> , InitializingBean {
         } catch (Exception e) {
             log.warn("Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
-        jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18), user_id bigint)");
-        // Assurer que la colonne user_id existe si la table a été créée précédemment
-        // sans elle
-        try {
-            jdbcTemplate.execute("ALTER TABLE images ADD COLUMN IF NOT EXISTS user_id bigint");
-        } catch (Exception e) {
-            // Ignorer si déjà présent ou autre erreur non critique
-        }
+       jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18) , ai_desc vector(1000), user_id bigint REFERENCES users(id) ON DELETE CASCADE, user_id bigint) " // on
+                                                                                                                                                                            // rajoute
+                                                                                                                                                                            // widh
+                                                                                                                                                                            // et
+                                                                                                                                                                            // int
+                                                                                                                                                                            // pour
+                                                                                                                                                                            // effectuer
+                                                                                                                                                                            // des
+                                                                                                                                                                            // recherches
+                                                                                                                                                                            // plus
+                                                                                                                                                                            // efficaces
+        );
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
         jdbcTemplate.execute(
@@ -260,12 +264,14 @@ public class ImageDao implements Dao<Image> , InitializingBean {
         float[] hsv = BoofCVEvaluator.getHSVHistogram(img.getData());
         float[] grad = BoofCVEvaluator.getGradientHistogram(img.getData());
 
+        float[] aiDesc = AIEvaluator.getAIVector(img.getData());
+
         if (rgb.length == 0 || hsv.length == 0 || grad.length == 0) {
             log.warn("⚠️ Fichier ignoré car ce n'est pas une image lisible : {}", img.getName());
             return; // On annule l'insertion dans la base pour ce mauvais fichier
         }
 
-        String sql = "INSERT INTO images (name, type, size, width, height, rgb_desc, hsv_desc, grad_desc, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO images (name, type, size, width, height, rgb_desc, hsv_desc, grad_desc, ai_desc, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         // Variables finales pour le thread JDBC
@@ -283,7 +289,8 @@ public class ImageDao implements Dao<Image> , InitializingBean {
             ps.setObject(6, new PGvector(rgb));
             ps.setObject(7, new PGvector(hsv));
             ps.setObject(8, new PGvector(grad));
-            ps.setObject(9, img.getUserId());
+            ps.setObject(9, new PGvector(aiDesc));
+            ps.setObject(10, img.getUserId());
             return ps;
         }, keyHolder);
 
@@ -444,18 +451,11 @@ public class ImageDao implements Dao<Image> , InitializingBean {
      */
     public List<Map<String, Object>> getSimilarImages(long id, int limit, String descriptorType) {
         String column;
-        switch (descriptorType.toLowerCase()) {
-            case "rgb":
-                column = "rgb_desc";
-                break;
-            case "hsv":
-                column = "hsv_desc";
-                break;
-            case "gradient":
-                column = "grad_desc";
-                break;
-            default:
-                throw new IllegalArgumentException("Descripteur inconnu");
+        switch(descriptorType.toLowerCase()) {
+            case "rgb": column = "rgb_desc"; break;
+            case "hsv": column = "hsv_desc"; break;
+            case "gradient": column = "grad_desc"; break;
+            default: throw new IllegalArgumentException("Descripteur inconnu");
         }
 
         // L'opérateur <-> de pgvector calcule la distance mathématique la plus courte
@@ -475,6 +475,8 @@ public class ImageDao implements Dao<Image> , InitializingBean {
             case "rgb" -> "rgb_desc";
             case "hsv" -> "hsv_desc";
             case "gradient" -> "grad_desc";
+            case "ai" -> "ai_desc";
+
             default -> throw new IllegalArgumentException("Descripteur inconnu");
         };
 
