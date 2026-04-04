@@ -230,8 +230,8 @@ const handleSubmit = async () => {
 
 .input-wrapper input:focus {
   outline: none;
-  border-color: #4CAF50;
-  box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+  border-color: #646cff;
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.1);
 }
 
 .alert {
@@ -258,7 +258,7 @@ const handleSubmit = async () => {
 }
 
 .submit-btn {
-  background-color: #4CAF50;
+  background-color: #646cff;
   color: white;
   border: none;
   padding: 14px;
@@ -275,7 +275,7 @@ const handleSubmit = async () => {
 }
 
 .submit-btn:hover:not(:disabled) {
-  background-color: #43a047;
+  background-color: #535bf2;
 }
 
 .submit-btn:active:not(:disabled) {
@@ -295,14 +295,14 @@ const handleSubmit = async () => {
 }
 
 .toggle-link {
-  color: #4CAF50;
+  color: #646cff;
   font-weight: 600;
   text-decoration: none;
   transition: color 0.2s;
 }
 
 .toggle-link:hover {
-  color: #388E3C;
+  color: #535bf2;
   text-decoration: underline;
 }
 
@@ -334,8 +334,8 @@ body.night-mode-body .input-wrapper input {
 }
 
 body.night-mode-body .input-wrapper input:focus {
-  border-color: #66bb6a;
-  box-shadow: 0 0 0 3px rgba(102, 187, 106, 0.15);
+  border-color: #646cff;
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.15);
 }
 
 body.night-mode-body .input-icon {
@@ -347,11 +347,11 @@ body.night-mode-body .auth-footer {
 }
 
 body.night-mode-body .toggle-link {
-  color: #66bb6a;
+  color: #646cff;
 }
 
 body.night-mode-body .toggle-link:hover {
-  color: #81c784;
+  color: #535bf2;
 }
 
 body.night-mode-body .alert.error {

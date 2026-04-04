@@ -75,152 +75,262 @@ watch(() => props.imageId, () => {
 </script>
 
 <template>
-  <div class="image-preview sticky-preview">
-    <h3>Image sélectionnée</h3>
-
-    <div class="action-buttons">
-      <button
-        class="delete-btn"
-        @click="deleteImage"
-        :disabled="isDeleting"
-      >
-        {{ isDeleting ? 'Suppression...' : 'Supprimer' }}
-      </button>
-
-      <button
-        class="download-btn"
-        @click="downloadImage"
-        :disabled="isDownloading"
-      >
-        {{ isDownloading ? 'Téléchargement...' : 'Télécharger' }}
-      </button>
+  <div class="image-details-panel sticky-panel">
+    
+    <!-- En-tête du panneau avec actions -->
+    <div class="panel-header">
+      <h3 class="panel-title">Détails de l'image</h3>
+      <div class="panel-actions">
+        <button
+          class="action-icon-btn download"
+          @click="downloadImage"
+          :disabled="isDownloading"
+          title="Télécharger l'image"
+        >
+          <i class="fa-solid fa-download" v-if="!isDownloading"></i>
+          <i class="fa-solid fa-spinner fa-spin" v-else></i>
+        </button>
+        <button
+          class="action-icon-btn delete"
+          @click="deleteImage"
+          :disabled="isDeleting"
+          title="Supprimer l'image"
+        >
+          <i class="fa-solid fa-trash-can" v-if="!isDeleting"></i>
+          <i class="fa-solid fa-spinner fa-spin" v-else></i>
+        </button>
+      </div>
     </div>
 
-    <div class="preview-details">
-      <img
-        :src="`/images/${imageId}`"
-        class="selected-image-main"
-      />
-      <ImageKeywords :imageId="imageId" />
+    <!-- Message d'action éphémère -->
+    <transition name="fade">
+      <div v-if="actionMessage" :class="['floating-msg', { 'error': actionMessage.includes('Erreur') }]">
+        <i class="fa-solid fa-circle-check" v-if="!actionMessage.includes('Erreur')"></i>
+        <i class="fa-solid fa-circle-exclamation" v-else></i>
+        {{ actionMessage }}
+      </div>
+    </transition>
+
+    <!-- Contenu principal -->
+    <div class="panel-content">
+      <div class="main-preview-container">
+        <img
+          :src="`/images/${imageId}`"
+          class="main-image-display"
+        />
+        <div class="image-meta-overlay">
+          ID: #{{ imageId }}
+        </div>
+      </div>
+
+      <div class="meta-section">
+        <ImageKeywords :imageId="imageId" />
+        <ImageSocial :imageId="imageId" />
+      </div>
+
+      <hr class="panel-divider" />
+
+      <div class="similarity-section-wrapper">
+        <ImageSimilarity :imageId="imageId" />
+      </div>
     </div>
-
-    <ImageSocial :imageId="imageId" />
-    
-    <hr class="preview-divider" />
-
-    <ImageSimilarity :imageId="imageId" />
-    
-    <p v-if="actionMessage" :class="{ 'success-msg': actionMessage.includes('succès'), 'error-msg': actionMessage.includes('Erreur') }">
-      {{ actionMessage }}
-    </p>
   </div>
 </template>
 
 <style scoped>
-.success-msg { color: green; margin-top: 15px; font-weight: bold; }
-.error-msg { color: red; margin-top: 15px; font-weight: bold; }
-
-.action-buttons {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
+.image-details-panel {
+  background: white;
+  border: 1px solid #e2e8f0;
+  padding: 1.5rem;
+  border-radius: 20px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
 }
-.delete-btn {
-  background-color: #ff4d4f;
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.delete-btn:hover { background-color: #ff7875; }
 
-.download-btn {
-  background-color: #1890ff;
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.download-btn:hover { background-color: #40a9ff; }
-
-.sticky-preview {
+.sticky-panel {
   position: sticky;
   top: 1.5rem;
   max-height: calc(100vh - 3rem);
   overflow-y: auto;
-  padding-right: 0.5rem;
+  border: 1px solid rgba(136, 136, 136, 0.15);
 }
-.sticky-preview::-webkit-scrollbar {
+
+.sticky-panel::-webkit-scrollbar {
   width: 6px;
 }
-.sticky-preview::-webkit-scrollbar-thumb {
+.sticky-panel::-webkit-scrollbar-thumb {
   background: rgba(136, 136, 136, 0.2);
   border-radius: 10px;
 }
 
-.image-preview {
-   background: rgba(255, 255, 255, 0.05);
-   border: 1px solid rgba(136, 136, 136, 0.2);
-   padding: 1.5rem;
-   border-radius: 16px;
-}
-body.night-mode-body .image-preview {
-  background: rgba(30, 41, 59, 0.4);
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
 }
 
-.preview-details {
+.panel-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.panel-actions {
   display: flex;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-  align-items: flex-start;
+  gap: 8px;
 }
-.selected-image-main {
-  width: 280px;
-  flex-shrink: 0;
-  object-fit: contain;
+
+.action-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 1.1rem;
+}
+
+.action-icon-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+}
+
+.action-icon-btn.download:hover {
+  color: #1890ff;
+  border-color: #1890ff;
+  background: rgba(24, 144, 255, 0.05);
+}
+
+.action-icon-btn.delete:hover {
+  color: #ff4d4f;
+  border-color: #ff4d4f;
+  background: rgba(255, 77, 79, 0.05);
+}
+
+.action-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.floating-msg {
+  background: #f0fdf4;
+  color: #166534;
+  padding: 10px 16px;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #bbf7d0;
+}
+
+.floating-msg.error {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.main-preview-container {
+  position: relative;
+  width: 100%;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  background: #f8fafc;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
 }
-.preview-details > :not(.selected-image-main) {
-  flex: 1;
-  min-width: 0;
+
+.main-image-display {
+  width: 100%;
+  display: block;
+  object-fit: contain;
+  max-height: 400px;
+  transition: transform 0.3s;
 }
-.preview-divider {
+
+.image-meta-overlay {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.7);
+  color: white;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
+.meta-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panel-divider {
   border: 0;
   height: 1px;
-  background: rgba(136, 136, 136, 0.2);
+  background: #e2e8f0;
   margin: 1.5rem 0;
 }
 
-@media (max-width: 1400px) {
-  .preview-details {
-    flex-direction: column;
-  }
-  .selected-image-main {
-    width: 100%;
-    max-height: 300px;
-  }
+/* Mode Nuit */
+body.night-mode-body .image-details-panel {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
 }
+
+body.night-mode-body .panel-title {
+  color: #f1f5f9;
+}
+
+body.night-mode-body .action-icon-btn {
+  background: #0f172a;
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+body.night-mode-body .panel-divider {
+  background: #334155;
+}
+
+body.night-mode-body .main-preview-container {
+  background: #0f172a;
+}
+
+body.night-mode-body .floating-msg {
+  background: rgba(22, 101, 52, 0.2);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+body.night-mode-body .floating-msg.error {
+  background: rgba(153, 27, 27, 0.2);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
 @media (max-width: 1100px) {
-  .sticky-preview {
+  .sticky-panel {
     position: static;
     max-height: none;
   }
-  .preview-details {
-    flex-direction: row;
-  }
-  .selected-image-main {
-    width: 300px;
-  }
 }
-@media (max-width: 700px) {
-  .preview-details {
-    flex-direction: column;
-  }
-  .selected-image-main {
-    width: 100%;
-  }
+
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
 }
 </style>

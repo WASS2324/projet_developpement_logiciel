@@ -190,189 +190,339 @@ watch(() => props.imageId, () => {
 </script>
 
 <template>
-  <div v-if="imageId" class="similarity-section">
-    <h3>Images similaires</h3>
-
-    <div class="sim-controls">
-      <label>
-        Nombre
-        <input type="number" v-model.number="simCount" min="1" max="50" />
-      </label>
-
-
-      <label>
-        Descripteur
-        <select v-model="descriptor">
-          <option value="rgb">RGB 3D</option>
-          <option value="hsv">HSV</option>
-          <option value="gradient">Gradient</option>
-          <option value="ai">Intelligence Artificielle (ResNet50)</option>
-        </select>
-      </label>
-
-      <button @click="fetchSimilarImages">Image entière</button>
-      <button @click="toggleRoiMode" class="roi-btn">
-        {{ isRoiMode ? 'Annuler Zone' : 'Sélectionner Zone (ROI)' }}
-      </button>
+  <div v-if="imageId" class="similarity-container">
+    <div class="similarity-header">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <h4>Recherche de similarité</h4>
     </div>
 
-    <div v-if="isRoiMode" class="roi-container">
-      <p>Dessinez un rectangle sur l'image ci-dessous puis lancez la recherche :</p>
-      
-      <div class="canvas-overlay-wrapper">
-        <img :src="`/images/${imageId}`" ref="imageRef" class="roi-image" @load="matchCanvasSize" />
-        
-        <canvas
-          ref="roiCanvas"
-          class="roi-canvas"
-          @mousedown="onMouseDown"
-          @mousemove="onMouseMove"
-          @mouseup="onMouseUp"
-          @mouseleave="onMouseUp"
-        ></canvas>
+    <!-- Contrôles de recherche -->
+    <div class="similarity-controls-bar">
+      <div class="control-item">
+        <span class="control-label">Images</span>
+        <input type="number" v-model.number="simCount" min="1" max="50" class="small-input" />
       </div>
-      
-      <button @click="fetchSimilarImagesROI" class="search-roi-btn" :disabled="currentW === 0">
-        Chercher sur cette zone
-      </button>
+
+      <div class="control-item">
+        <span class="control-label">Type</span>
+        <select v-model="descriptor" class="modern-select">
+          <option value="rgb">RGB (Basique)</option>
+          <option value="hsv">HSV (Couleurs)</option>
+          <option value="gradient">Gradient (Formes)</option>
+          <option value="ai">IA (ResNet50)</option>
+        </select>
+      </div>
+
+      <div class="control-actions">
+        <button @click="fetchSimilarImages" class="sim-action-btn" title="Rechercher sur l'image entière">
+          <i class="fa-solid fa-image"></i>
+          <span>Entière</span>
+        </button>
+        <button @click="toggleRoiMode" :class="['sim-action-btn', { 'roi-active': isRoiMode }]" title="Sélectionner une zone spécifique">
+          <i class="fa-solid fa-vector-square"></i>
+          <span>Zone (ROI)</span>
+        </button>
+      </div>
     </div>
 
-    <p class="error-msg" v-if="error">{{ error }}</p>
+    <!-- Interface ROI -->
+    <transition name="expand">
+      <div v-if="isRoiMode" class="roi-drawing-zone">
+        <p class="roi-hint">
+          <i class="fa-solid fa-mouse-pointer"></i> Tracez un rectangle sur l'image pour cibler une zone
+        </p>
+        
+        <div class="roi-canvas-wrapper shadow-lg">
+          <img :src="`/images/${imageId}`" ref="imageRef" class="base-image" @load="matchCanvasSize" />
+          <canvas
+            ref="roiCanvas"
+            class="roi-interactive-canvas"
+            @mousedown="onMouseDown"
+            @mousemove="onMouseMove"
+            @mouseup="onMouseUp"
+            @mouseleave="onMouseUp"
+          ></canvas>
+        </div>
+        
+        <button @click="fetchSimilarImagesROI" class="btn-primary-gradient roi-search-trigger" :disabled="currentW === 0">
+          Rechercher dans cette zone
+        </button>
+      </div>
+    </transition>
 
-    <div v-if="similarImages.length" class="sim-grid">
-      <div v-for="sim in similarImages" :key="sim.id" class="sim-item">
-        <img :src="`/images/${sim.id}`" />
-        <p>ID {{ sim.id }}</p>
-        <p>Score {{ sim.score.toFixed(2) }}</p>
+    <div v-if="error" class="sim-error">
+      <i class="fa-solid fa-circle-exclamation"></i> {{ error }}
+    </div>
+
+    <!-- Résultats -->
+    <div v-if="similarImages.length" class="similarity-results">
+      <div v-for="sim in similarImages" :key="sim.id" class="result-card-small">
+        <div class="result-thumb">
+          <img :src="`/images/${sim.id}`" loading="lazy" />
+          <div class="score-badge">{{ (sim.score * 100).toFixed(0) }}%</div>
+        </div>
+        <div class="result-info">
+          <span class="result-id">#{{ sim.id }}</span>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.error-msg { color: red; }
-
-.similarity-section {
-  margin-top: 30px;
-  padding: 20px;
-  background-color: transparent;
-  border-radius: 8px;
-  text-align: left;
+.similarity-container {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
-.sim-controls {
+.similarity-header {
   display: flex;
-  gap: 15px;
   align-items: center;
-  margin-bottom: 20px;
+  gap: 10px;
+  color: #646cff;
 }
 
-.sim-grid {
+.similarity-header h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.similarity-controls-bar {
   display: flex;
-  gap: 20px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  background: rgba(136, 136, 136, 0.05);
+  padding: 10px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(136, 136, 136, 0.1);
 }
 
-.sim-item {
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.small-input {
+  width: 60px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+}
+
+.modern-select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+  background: white;
+  cursor: pointer;
+}
+
+.control-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sim-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #646cff;
   background: transparent;
-  border: 1px solid rgba(136,136,136,0.2);
-  padding: 15px;
-  text-align: center;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-  transition: background-color 0.3s, border-color 0.3s;
+  color: #646cff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-.sim-item img {
-  max-width: 200px;
-  max-height: 200px;
-  object-fit: contain;
-  margin-bottom: 10px;
+.sim-action-btn:hover {
+  background: rgba(100, 108, 255, 0.1);
 }
 
-input, select {
-  background-color: transparent;
-  color: inherit;
-  border: 1px solid rgba(136,136,136,0.4);
-  padding: 8px;
-  border-radius: 4px;
-}
-
-select option {
-  background-color: #242424;
+.sim-action-btn.roi-active {
+  background: #646cff;
   color: white;
 }
 
-body.night-mode-body .sim-item {
-  border-color: rgba(255,255,255,0.2);
-  background: #2a2a2a;
-}
-
-body.night-mode-body input,
-body.night-mode-body select {
-   background-color: #2a2a2a;
-   color: #e0e0e0;
-   border-color: rgba(255,255,255,0.3);
-}
-
-body.night-mode-body button {
-    background-color: #333;
-    color: #e0e0e0;
-    border: 1px solid rgba(255,255,255,0.3);
-}
-
-body.night-mode-body button:hover {
-    background-color: #444;
-}
-/* --- Styles pour le ROI --- */
-.roi-btn {
-  background-color: #646cff;
-  color: white;
-  border-color: #535bf2;
-}
-.roi-btn:hover { background-color: #535bf2; }
-
-.roi-container {
-  margin-top: 15px;
-  margin-bottom: 25px;
-  padding: 15px;
+/* ROI Zone */
+.roi-drawing-zone {
   background: rgba(100, 108, 255, 0.05);
-  border: 1px dashed #646cff;
-  border-radius: 8px;
-  text-align: center;
+  border: 2px dashed #646cff;
+  padding: 1.5rem;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
 }
 
-.canvas-overlay-wrapper {
+.roi-hint {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #646cff;
+  margin: 0;
+}
+
+.roi-canvas-wrapper {
   position: relative;
-  display: inline-block; /* S'adapte à la taille de l'image */
-  margin: 10px 0;
-  max-width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: black;
 }
 
-.roi-image {
+.base-image {
+  max-height: 350px;
   display: block;
-  max-width: 100%;
-  max-height: 400px; /* On limite la hauteur pour ne pas prendre tout l'écran */
   object-fit: contain;
-  border-radius: 4px;
 }
 
-.roi-canvas {
+.roi-interactive-canvas {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 10;
   cursor: crosshair;
 }
 
-.search-roi-btn {
-  background-color: #ff4d4f;
-  color: white;
+.roi-search-trigger {
+  padding: 10px 24px;
+  border-radius: 30px;
   border: none;
-  margin-top: 10px;
+  background: linear-gradient(135deg, #646cff 0%, #818cf8 100%);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s;
 }
-.search-roi-btn:disabled {
-  background-color: #cccccc;
+
+.roi-search-trigger:hover:not(:disabled) {
+  transform: scale(1.05);
+}
+
+.roi-search-trigger:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Results */
+.similarity-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 1rem;
+}
+
+.result-card-small {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.2s;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.result-card-small:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+}
+
+.result-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  background: #f8fafc;
+}
+
+.result-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.score-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: rgba(66, 185, 131, 0.9);
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.result-info {
+  padding: 6px;
+  text-align: center;
+}
+
+.result-id {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.sim-error {
+  color: #ef4444;
+  background: #fef2f2;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Mode Nuit */
+body.night-mode-body .similarity-controls-bar {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+body.night-mode-body .small-input,
+body.night-mode-body .modern-select {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+body.night-mode-body .result-card-small {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+body.night-mode-body .result-thumb {
+  background: #0f172a;
+}
+
+.expand-enter-active, .expand-leave-active {
+  transition: all 0.3s ease-out;
+  max-height: 600px;
+  opacity: 1;
+  overflow: hidden;
+}
+.expand-enter-from, .expand-leave-to {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
 }
 </style>

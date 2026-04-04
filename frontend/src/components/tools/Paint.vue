@@ -14,6 +14,7 @@ const tool = ref<'pen' | 'eraser' | 'fill'>('pen')
 const undoStack = ref<ImageData[]>([])
 const redoStack = ref<ImageData[]>([])
 const isFullscreen = ref(false)
+const filename = ref('')
 
 onMounted(() => {
   if (canvasRef.value) {
@@ -207,7 +208,8 @@ const saveImage = async () => {
   canvasRef.value.toBlob(async (blob) => {
     if (!blob) return
     const formData = new FormData()
-    formData.append('file', blob, 'dessin_' + Date.now() + '.png')
+    const finalName = filename.value.trim() ? filename.value.trim() : 'dessin'
+    formData.append('file', blob, finalName + '.png')
 
     try {
       await api.post('/images', formData)
@@ -220,6 +222,7 @@ const saveImage = async () => {
         ctx.fillStyle = isNightMode ? '#1e1e1e' : '#ffffff'
         ctx.fillRect(0, 0, canvasRef.value!.width, canvasRef.value!.height)
       }
+      filename.value = ''
     } catch (e: any) {
       message.value = "Erreur lors de l'envoi de l'image."
     }
@@ -239,7 +242,8 @@ const downloadImage = () => {
     // Create a link <a> to download
     const link = document.createElement('a')
     link.href = url
-    link.download = 'dessin_' + Date.now() + '.png' // File name
+    const finalName = filename.value.trim() ? filename.value.trim() : 'dessin'
+    link.download = finalName + '.png'
 
     // Simulate the click to trigger the download
     document.body.appendChild(link)
@@ -275,287 +279,440 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="paint-container" :class="{ 'fullscreen-mode': isFullscreen }">
-    <h2>Créer un dessin</h2>
-    
-    <div class="controls">
-      <div class="control-group">
-        <label>Couleur</label>
-        <input type="color" v-model="color" />
-      </div>
-      
-      <div class="control-group">
-        <label>Épaisseur ({{ lineWidth }}px)</label>
-        <input type="range" min="1" max="50" v-model.number="lineWidth" />
-        <label>Transparence ({{ Math.round(opacity * 100) }}%)</label>
-        <input type="range" min="0" max="1" step="0.01" v-model.number="opacity" />
-      </div>
-      
-      <div class="actions">
-        <button @click="undo" class="btn-tool" :disabled="undoStack.length === 0" title="Annuler"><i class="fa-solid fa-rotate-left"></i></button>
-        <button @click="redo" class="btn-tool" :disabled="redoStack.length === 0" title="Rétablir"><i class="fa-solid fa-rotate-right"></i></button>
-        <button @click="tool = 'pen'" class="btn-tool" :class="{active: tool === 'pen'}" title="Pinceau"> <i class="fa-solid fa-pen"></i></button>
-        <button @click="tool = 'eraser'" class="btn-tool" :class="{active: tool === 'eraser'}" title="Gomme"> <i class="fa-solid fa-eraser"></i></button>
-        <button @click="tool = 'fill'" class="btn-tool" :class="{active: tool === 'fill'}" title="Remplissage (Pot de peinture)"> <i class="fa-solid fa-fill-drip"></i></button>
-        <button @click="isFullscreen = !isFullscreen" class="btn-tool" :class="{active: isFullscreen}" title="Plein écran"><i class="fa-solid" :class="isFullscreen ? 'fa-compress' : 'fa-expand'"></i></button>
-        <button @click="clearCanvas" class="btn-clear" title="Tout effacer"><i class="fa-solid fa-trash-can"></i></button>
-        <button v-if="isAuthenticated" @click="saveImage" class="btn-save" title="Sauvegarder"><i class="fa-solid fa-paper-plane"></i></button>
-        <button @click="downloadImage" class="btn-download" title="Télécharger"><i class="fa-solid fa-download"></i></button>
+  <div class="paint-studio-wrapper" :class="{ 'is-fullscreen': isFullscreen }">
+    <div class="studio-header">
+      <h2 v-if="!isFullscreen">Studio de Dessin</h2>
+      <div v-if="message" :class="['studio-toast', {'success': message.includes('succès'), 'error': message.includes('Erreur')}]">
+        <i class="fa-solid" :class="message.includes('succès') ? 'fa-check-circle' : 'fa-circle-exclamation'"></i>
+        {{ message }}
       </div>
     </div>
-    
-    <p v-if="message" :class="{'success-msg': message.includes('succès'), 'error-msg': message.includes('Erreur')}">
-      {{ message }}
-    </p>
 
-    <div class="canvas-wrapper">
-      <canvas
-        ref="canvasRef"
-        width="800"
-        height="500"
-        @mousedown="startDrawing"
-        @mousemove="draw"
-        @mouseup="stopDrawing"
-        @mouseleave="stopDrawing"
-      ></canvas>
+    <div class="studio-layout">
+      <!-- Barre d'outils latérale (Verticale) -->
+      <aside class="sidebar-tools">
+        <div class="tool-group">
+          <button @click="tool = 'pen'" :class="{ active: tool === 'pen' }" title="Pinceau">
+            <i class="fa-solid fa-pen-nib"></i>
+          </button>
+          <button @click="tool = 'eraser'" :class="{ active: tool === 'eraser' }" title="Gomme">
+            <i class="fa-solid fa-eraser"></i>
+          </button>
+          <button @click="tool = 'fill'" :class="{ active: tool === 'fill' }" title="Remplissage">
+            <i class="fa-solid fa-fill-drip"></i>
+          </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button @click="undo" :disabled="undoStack.length === 0" title="Annuler (Ctrl+Z)">
+            <i class="fa-solid fa-arrow-rotate-left"></i>
+          </button>
+          <button @click="redo" :disabled="redoStack.length === 0" title="Rétablir (Ctrl+Y)">
+            <i class="fa-solid fa-arrow-rotate-right"></i>
+          </button>
+          <button @click="clearCanvas" class="danger-icon" title="Tout effacer">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="tool-group">
+          <button @click="isFullscreen = !isFullscreen" title="Plein écran">
+            <i class="fa-solid" :class="isFullscreen ? 'fa-compress' : 'fa-expand'"></i>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Zone centrale : Canvas + Barre de propriétés -->
+      <main class="canvas-area">
+        <div class="top-property-bar">
+          <div class="prop-item">
+            <span class="prop-label">Taille</span>
+            <input type="range" min="1" max="50" v-model.number="lineWidth" class="modern-range" />
+            <span class="prop-value">{{ lineWidth }}px</span>
+          </div>
+
+          <div class="prop-item">
+            <span class="prop-label">Opacité</span>
+            <input type="range" min="0" max="1" step="0.01" v-model.number="opacity" class="modern-range" />
+            <span class="prop-value">{{ Math.round(opacity * 100) }}%</span>
+          </div>
+
+          <!-- Nouvelle Palette de Couleurs -->
+          <div class="color-palette">
+            <div 
+              v-for="c in ['#000000', '#ffffff', '#ff4d4f', '#4caf50', '#1890ff']" 
+              :key="c"
+              class="color-swatch"
+              :style="{ backgroundColor: c }"
+              :class="{ selected: color === c }"
+              @click="color = c"
+            ></div>
+            <div class="custom-color-wrapper">
+              <input type="color" v-model="color" class="hidden-color-input" id="customColor" />
+              <label for="customColor" class="custom-color-btn" :style="{ backgroundColor: color }">
+                <i class="fa-solid fa-plus"></i>
+              </label>
+            </div>
+          </div>
+
+          <div class="export-actions">
+            <input type="text" v-model="filename" placeholder="Nom..." class="studio-filename" />
+            <button v-if="isAuthenticated" @click="saveImage" class="action-btn save" title="Publier">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </button>
+            <button @click="downloadImage" class="action-btn download" title="Télécharger">
+              <i class="fa-solid fa-download"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-viewport shadow-pro">
+          <canvas
+            ref="canvasRef"
+            width="1000"
+            height="600"
+            @mousedown="startDrawing"
+            @mousemove="draw"
+            @mouseup="stopDrawing"
+            @mouseleave="stopDrawing"
+          ></canvas>
+        </div>
+      </main>
     </div>
   </div>
 </template>
 
 <style scoped>
-.paint-container {
+.paint-studio-wrapper {
+  --studio-bg: #f8fafc;
+  --panel-bg: #ffffff;
+  --accent: #646cff;
+  --danger: #ef4444;
+  --border: #e2e8f0;
+  --text: #1e293b;
+  --text-light: #64748b;
+  
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 15px;
-  margin: 20px 0;
-  padding: 20px;
-  border: 1px solid rgba(136,136,136,0.2);
+  gap: 1.5rem;
+  background: var(--studio-bg);
+  padding: 1.5rem;
+  border-radius: 20px;
+  min-height: 700px;
+  transition: all 0.3s ease;
 }
 
-.controls {
+body.night-mode-body .paint-studio-wrapper {
+  --studio-bg: #0f172a;
+  --panel-bg: #1e293b;
+  --border: #334155;
+  --text: #f1f5f9;
+  --text-light: #94a3b8;
+}
+
+.studio-header {
   display: flex;
-  gap: 20px;
+  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  padding: 15px;
-  background-color: rgba(136,136,136,0.1);
-  border-radius: 8px;
-  width: 100%;
-  max-width: 800px;
-  justify-content: center;
 }
 
-.control-group {
+.studio-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), #818cf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.studio-toast {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  animation: slideIn 0.3s ease;
 }
 
-input[type="color"] {
-  border: none;
-  border-radius: 4px;
-  width: 40px;
-  height: 30px;
-  padding: 0;
-  cursor: pointer;
-}
+.studio-toast.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.studio-toast.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
-input[type="range"] {
-  cursor: pointer;
-}
-
-.actions {
+/* Layout Grid */
+.studio-layout {
   display: flex;
+  gap: 1.5rem;
+  flex: 1;
+}
+
+/* Sidebar Tools */
+.sidebar-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background: var(--panel-bg);
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  height: fit-content;
+}
+
+.tool-group {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.canvas-wrapper {
-  border: 2px solid #ccc;
-  border-radius: 6px;
-  overflow: hidden;
-  background-color: #fff;
-  cursor: crosshair;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-}
-
-canvas {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  touch-action: none; /* Empêche le défilement sur mobile en dessinant */
-}
-
-button {
-  padding: 10px 18px;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: bold;
-  font-size: 0.95rem;
-  transition: all 0.2s;
+.sidebar-tools button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-light);
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background-color: #eee !important;
-  color: #aaa !important;
-  border-color: #ddd !important;
+.sidebar-tools button:hover:not(:disabled) {
+  background: rgba(100, 108, 255, 0.1);
+  color: var(--accent);
 }
 
-.btn-clear {
-  background-color: #ffebee;
-  color: #c62828;
-  border: 1px solid #ffcdd2;
-}
-
-.btn-clear:hover {
-  background-color: #ffcdd2;
-}
-
-.btn-save {
-  background-color: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #c8e6c9;
-}
-
-.btn-save:hover {
-  background-color: #c8e6c9;
-}
-/* Boutons d'outils (Stylo / Gomme) */
-.btn-tool {
-  background-color: #f5f5f5;
-  color: #333;
-  border: 1px solid #ddd;
-}
-
-.btn-tool:hover {
-  background-color: #e0e0e0;
-}
-
-/* État actif quand l'outil est sélectionné */
-.btn-tool.active {
-  background-color: #2196F3;
+.sidebar-tools button.active {
+  background: var(--accent);
   color: white;
-  border-color: #1976D2;
-  box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 12px rgba(100, 108, 255, 0.4);
 }
 
-.success-msg { color: #4CAF50; font-weight: bold; background: rgba(76, 175, 80, 0.1); padding: 8px 16px; border-radius: 4px; }
-.error-msg { color: #f44336; font-weight: bold; background: rgba(244, 67, 54, 0.1); padding: 8px 16px; border-radius: 4px; }
-
-/* Mode Nuit */
-body.night-mode-body .paint-container {
-  border-color: rgba(255,255,255,0.2);
+.sidebar-tools button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
-body.night-mode-body .controls {
-  background-color: rgba(255,255,255,0.05);
+.sidebar-tools button.danger-icon:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
 }
 
-body.night-mode-body .canvas-wrapper {
-  border-color: #555;
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 5px 0;
 }
 
-body.night-mode-body .btn-clear {
-  background-color: #4a1c1c;
-  color: #ffb4b4;
-  border-color: #6a2a2a;
-}
-body.night-mode-body .btn-save {
-  background-color: #1b3a1d;
-  color: #b3ebb6;
-  border-color: #2a5a2d;
-}
-/* --- Mode Nuit : Outils --- */
-body.night-mode-body .btn-tool {
-  background-color: #333;
-  color: #ddd;
-  border-color: #555;
+/* Canvas Area */
+.canvas-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
-body.night-mode-body .btn-tool:hover {
-  background-color: #444;
+.top-property-bar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  background: var(--panel-bg);
+  padding: 12px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  flex-wrap: wrap;
 }
 
-body.night-mode-body .btn-tool.active {
-  background-color: #1976d2; /* Bleu foncé pour le mode nuit */
-  color: #ffffff;
-  border-color: #0d47a1;
+.prop-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-/* Vous aviez déjà ça pour les autres boutons, gardez-les ! */
-body.night-mode-body .btn-clear {
-  background-color: #4a1c1c;
-  color: #ffb4b4;
-  border-color: #6a2a2a;
-}
-body.night-mode-body .btn-clear:hover {
-  background-color: #5c2323;
+.prop-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-light);
+  letter-spacing: 0.05em;
 }
 
-body.night-mode-body .btn-save {
-  background-color: #1b3a1d;
-  color: #b3ebb6;
-  border-color: #2a5a2d;
-}
-body.night-mode-body .btn-save:hover {
-  background-color: #234c26;
+.prop-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-width: 40px;
 }
 
-/* Plein écran */
-.paint-container.fullscreen-mode {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100vw;
-  height: 100vh;
-  margin: 0;
-  padding: 10px;
-  background-color: #f9f9f9;
-  z-index: 9999;
-  box-sizing: border-box;
+.modern-range {
+  -webkit-appearance: none;
+  width: 100px;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  outline: none;
 }
 
-body.night-mode-body .paint-container.fullscreen-mode {
-  background-color: #121212;
+.modern-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid white;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
-.paint-container.fullscreen-mode h2 {
-  display: none;
+/* Color Palette */
+.color-palette {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
-.paint-container.fullscreen-mode .canvas-wrapper {
-  flex-grow: 1;
-  width: 100%;
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.2s, border-color 0.2s;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1);
+}
+
+.color-swatch:hover { transform: scale(1.2); }
+.color-swatch.selected { border-color: var(--accent); transform: scale(1.1); }
+
+.custom-color-wrapper {
+  position: relative;
+  margin-left: 5px;
+}
+
+.hidden-color-input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.custom-color-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 2px solid var(--border);
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  font-size: 0.8rem;
+}
+
+/* Export Actions */
+.export-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  align-items: center;
+}
+
+.studio-filename {
+  background: var(--studio-bg);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+  width: 150px;
+}
+
+.action-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
   border: none;
-  background-color: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.action-btn.save { background: var(--accent); color: white; }
+.action-btn.download { background: var(--border); color: var(--text); }
+
+.action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+/* Viewport */
+.canvas-viewport {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: 10px;
-  height: calc(100vh - 120px);
+  padding: 2rem;
+  border: 1px solid var(--border);
 }
 
-.paint-container.fullscreen-mode canvas {
-  width: auto;
-  height: 100%;
+.shadow-pro { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); }
+
+canvas {
+  background: white;
+  cursor: crosshair;
   max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  border: 2px solid #ccc;
-  border-radius: 6px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  box-shadow: 0 0 40px rgba(0,0,0,0.05);
 }
 
-body.night-mode-body .paint-container.fullscreen-mode canvas {
-  border-color: #555;
+/* Fullscreen Mode */
+.paint-studio-wrapper.is-fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  border-radius: 0;
+  padding: 10px;
+}
+
+.is-fullscreen .studio-layout {
+  height: calc(100vh - 80px);
+}
+
+.is-fullscreen .canvas-viewport {
+  flex: 1;
+  padding: 0;
+  background: #f1f5f9;
+}
+
+body.night-mode-body .is-fullscreen .canvas-viewport {
+  background: #0f172a;
+}
+
+.is-fullscreen canvas {
+  height: 90%;
+  width: auto;
+}
+
+@keyframes slideIn {
+  from { transform: translateY(-20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (max-width: 1000px) {
+  .studio-layout { flex-direction: column-reverse; }
+  .sidebar-tools { flex-direction: row; width: 100%; justify-content: center; }
+  .top-property-bar { justify-content: center; }
 }
 </style>
