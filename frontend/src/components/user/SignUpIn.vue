@@ -252,9 +252,9 @@ const handleSubmit = async () => {
 }
 
 .alert.success {
-  background-color: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
+  background-color: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
 }
 
 .submit-btn {
@@ -283,7 +283,7 @@ const handleSubmit = async () => {
 }
 
 .submit-btn:disabled {
-  background-color: #a5d6a7;
+  background-color: #c7d2fe;
   cursor: not-allowed;
 }
 
@@ -361,8 +361,8 @@ body.night-mode-body .alert.error {
 }
 
 body.night-mode-body .alert.success {
-  background-color: #1b3a1d;
-  color: #a5d6a7;
-  border-color: #2a5a2d;
+  background-color: #1e1b4b;
+  color: #c7d2fe;
+  border-color: #312e81;
 }
 </style>
