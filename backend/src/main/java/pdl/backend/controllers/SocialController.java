@@ -120,8 +120,8 @@ public class SocialController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
         String content = body.get("content");
-        if (content == null || content.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body("Comment content cannot be empty");
+        if (content == null || content.trim().isEmpty() || content.length() > 1000) {
+            return ResponseEntity.badRequest().body("Comment content cannot be empty or too long");
         }
 
         Comment comment = new Comment();
