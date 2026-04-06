@@ -16,6 +16,7 @@ import pdl.backend.services.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,8 @@ public class ImageControllerTests {
 		mockUser.setId(1L);
 		mockUser.setUsername("testUser");
 		when(userRepository.findByUsername(any())).thenReturn(Optional.of(mockUser));
+		when(imageDAO.isValidImageBytes(any())).thenReturn(true);
+
 	}
 
 	@Test
@@ -87,14 +90,12 @@ public class ImageControllerTests {
 				"file",
 				"test.jpeg",
 				"image/jpeg",
-				"dummy".getBytes()
-		);
+				"dummy".getBytes());
 
 		doNothing().when(imageDAO).create(any(Image.class));
 
 		mockMvc.perform(
-						MockMvcRequestBuilders.multipart("/images").file(file)
-				)
+				MockMvcRequestBuilders.multipart("/images").file(file).with(csrf()))
 				.andExpect(status().isCreated());
 
 		verify(imageDAO).create(any(Image.class));
@@ -106,14 +107,12 @@ public class ImageControllerTests {
 				"file",
 				"test.png",
 				"image/png",
-				"dummy".getBytes()
-		);
+				"dummy".getBytes());
 
 		doNothing().when(imageDAO).create(any(Image.class));
 
 		mockMvc.perform(
-						MockMvcRequestBuilders.multipart("/images").file(file)
-				)
+				MockMvcRequestBuilders.multipart("/images").file(file).with(csrf()))
 				.andExpect(status().isCreated());
 
 		verify(imageDAO, atLeastOnce()).create(any(Image.class));
@@ -125,12 +124,10 @@ public class ImageControllerTests {
 				"file",
 				"test.txt",
 				"text/plain",
-				"dummy".getBytes()
-		);
+				"dummy".getBytes());
 
 		mockMvc.perform(
-						MockMvcRequestBuilders.multipart("/images").file(file)
-				)
+				MockMvcRequestBuilders.multipart("/images").file(file).with(csrf()))
 				.andExpect(status().isUnsupportedMediaType());
 
 		verify(imageDAO, never()).create(any(Image.class));
@@ -138,7 +135,7 @@ public class ImageControllerTests {
 
 	@Test
 	public void deleteImagesShouldReturnMethodNotAllowed() throws Exception {
-		mockMvc.perform(delete("/images"))
+		mockMvc.perform(delete("/images").with(csrf()))
 				.andExpect(status().isMethodNotAllowed());
 	}
 
@@ -146,7 +143,7 @@ public class ImageControllerTests {
 	public void deleteImageShouldReturnNotFound() throws Exception {
 		when(imageDAO.retrieve(999L)).thenReturn(Optional.empty());
 
-		mockMvc.perform(delete("/images/999"))
+		mockMvc.perform(delete("/images/999").with(csrf()))
 				.andExpect(status().isNotFound());
 
 		verify(imageDAO).retrieve(999L);
@@ -159,7 +156,7 @@ public class ImageControllerTests {
 		when(image.getUserId()).thenReturn(1L); // Le créateur de l'image est le testUser (id=1L)
 		doNothing().when(imageDAO).delete(image);
 
-		mockMvc.perform(delete("/images/0"))
+		mockMvc.perform(delete("/images/0").with(csrf()))
 				.andExpect(status().isNoContent());
 
 		verify(imageDAO).retrieve(0L);
