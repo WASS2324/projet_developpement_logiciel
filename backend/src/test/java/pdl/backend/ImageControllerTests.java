@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import pdl.backend.entities.User;
@@ -172,5 +173,112 @@ public class ImageControllerTests {
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
 		verify(imageDAO).retrieveAll();
+	}
+
+	@Test
+	public void addingKeywordByOwnerShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(1L); // Le créateur de l'image est le testUser (id=1L)
+		doNothing().when(imageDAO).addKeyword(0L, "nature");
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.put("/images/0/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+
+		verify(imageDAO).addKeyword(0L, "nature");
+		verify(imageDAO).retrieve(0L);
+	}
+
+	@Test
+	public void addingKeywordByNotOwnerShouldReturnForbidden() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(2L); // L'image appartient à ID=2, alors que testUser est ID=1
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.put("/images/0/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isForbidden());
+
+		verify(imageDAO, never()).addKeyword(anyLong(), anyString());
+		verify(imageDAO).retrieve(0L);
+	}
+
+	@Test
+	public void addingKeywordToNonExistentImageShouldReturnNotFound() throws Exception {
+		when(imageDAO.retrieve(999L)).thenReturn(Optional.empty());
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.put("/images/999/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isNotFound());
+
+		verify(imageDAO).retrieve(999L);
+		verify(imageDAO, never()).addKeyword(anyLong(), anyString());
+	}
+
+	// --- Tests suppression de keyword ---
+
+	@Test
+	public void removingKeywordByOwnerShouldReturnSuccess() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(1L);
+		when(image.getKeywords()).thenReturn(new ArrayList<>(List.of("nature")));
+		doNothing().when(imageDAO).removeKeyword(0L, "nature");
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.delete("/images/0/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isNoContent());
+
+		verify(imageDAO).removeKeyword(0L, "nature");
+		verify(imageDAO).retrieve(0L);
+	}
+
+	@Test
+	public void removingKeywordByNotOwnerShouldReturnForbidden() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(2L); // L'image appartient à ID=2, testUser est ID=1
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.delete("/images/0/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isForbidden());
+
+		verify(imageDAO, never()).removeKeyword(anyLong(), anyString());
+	}
+
+	@Test
+	public void removingNonExistentKeywordShouldReturnBadRequest() throws Exception {
+		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
+		when(image.getUserId()).thenReturn(1L);
+		when(image.getKeywords()).thenReturn(new ArrayList<>()); // liste vide — le keyword n'existe pas
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.delete("/images/0/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isBadRequest());
+
+		verify(imageDAO, never()).removeKeyword(anyLong(), anyString());
+	}
+
+	@Test
+	public void removingKeywordFromNonExistentImageShouldReturnNotFound() throws Exception {
+		when(imageDAO.retrieve(999L)).thenReturn(Optional.empty());
+
+		mockMvc.perform(
+				MockMvcRequestBuilders.delete("/images/999/keywords")
+						.param("tag", "nature")
+						.with(csrf()))
+				.andExpect(status().isNotFound());
+
+		verify(imageDAO).retrieve(999L);
+		verify(imageDAO, never()).removeKeyword(anyLong(), anyString());
 	}
 }
