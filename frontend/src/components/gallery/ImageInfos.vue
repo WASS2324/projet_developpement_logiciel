@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed, watch } from 'vue'
 import api from '../../services/api'
 import ImageKeywords from './ImageKeywords.vue'
 import ImageSimilarity from './ImageSimilarity.vue'
 import ImageSocial from './ImageSocial.vue'
+import { currentUserId } from '../../auth'
 
-const props = defineProps<{ imageId: number, imageName: string }>()
+const props = defineProps<{ 
+  imageId: number, 
+  imageName: string,
+  ownerId?: number | null 
+}>()
+
+const isOwner = computed(() => {
+  return currentUserId.value !== null && props.ownerId === currentUserId.value
+})
 
 const emit = defineEmits<{
   (e: 'deleted'): void
   (e: 'message', text: string, isError: boolean): void
+  (e: 'select', id: number): void
 }>()
 
 const isDeleting = ref(false)
@@ -68,7 +78,6 @@ const downloadImage = async () => {
   }
 }
 
-import { watch } from 'vue'
 watch(() => props.imageId, () => {
   actionMessage.value = ""
 })
@@ -91,6 +100,7 @@ watch(() => props.imageId, () => {
           <i class="fa-solid fa-spinner fa-spin" v-else></i>
         </button>
         <button
+          v-if="isOwner"
           class="action-icon-btn delete"
           @click="deleteImage"
           :disabled="isDeleting"
@@ -131,7 +141,7 @@ watch(() => props.imageId, () => {
       <hr class="panel-divider" />
 
       <div class="similarity-section-wrapper">
-        <ImageSimilarity :imageId="imageId" />
+        <ImageSimilarity :imageId="imageId" @select="(id) => emit('select', id)" />
       </div>
     </div>
   </div>

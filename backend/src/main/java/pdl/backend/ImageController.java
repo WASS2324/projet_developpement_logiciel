@@ -162,6 +162,7 @@ public class ImageController {
       com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
       obj.put("id", img.getId());
       obj.put("name", img.getName());
+      obj.put("userId", img.getUserId());
 
       ArrayNode keywordsNode = mapper.createArrayNode();
       img.getKeywords().forEach(keywordsNode::add);
@@ -206,6 +207,7 @@ public class ImageController {
           com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
           obj.put("id", img.getId());
           obj.put("name", img.getName());
+          obj.put("userId", img.getUserId());
 
           ArrayNode keywordsNode = mapper.createArrayNode();
           img.getKeywords().forEach(keywordsNode::add);

@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import api from '../../services/api'
+import { currentUsername, currentUserEmail, checkAuthStatus } from '../../auth'
 import ImageUpload from '../gallery/ImageUpload.vue'
 import ImageGallery from '../gallery/ImageGallery.vue'
 
-const name = ref('')
-const email = ref('')
 const errorMessage = ref('')
 const activeTab = ref<'mine' | 'liked'>('mine')
 
@@ -15,21 +13,13 @@ const refreshGallery = () => {
   refreshKey.value++
 }
 
-const fetchProfile = async () => {
+onMounted(async () => {
   try {
-    const profileRes = await api.get("/auth/profile")
-    if (profileRes.data.authenticated) {
-       name.value = profileRes.data.username
-       email.value = profileRes.data.email
-    }
+    await checkAuthStatus()
   } catch (error) {
     console.error(error)
     errorMessage.value = "Erreur lors de la récupération des données du profil."
   }
-}
-
-onMounted(() => {
-  fetchProfile()
 })
 </script>
 
@@ -42,10 +32,10 @@ onMounted(() => {
           <i class="fa-solid fa-circle-user"></i>
         </div>
         <div class="user-details">
-          <h2 class="username">{{ name || 'Chargement...' }}</h2>
+          <h2 class="username">{{ currentUsername || 'Chargement...' }}</h2>
           <div class="email-box">
              <i class="fa-solid fa-envelope"></i>
-             <span class="email-text">{{ email }}</span>
+             <span class="email-text">{{ currentUserEmail }}</span>
           </div>
         </div>
       </div>

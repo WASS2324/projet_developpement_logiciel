@@ -46,6 +46,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/register", "/auth/login", "/auth/status", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/images", "/images/**").permitAll()
+                        .requestMatchers("/images/search/**").permitAll()
                         .anyRequest().authenticated())
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp

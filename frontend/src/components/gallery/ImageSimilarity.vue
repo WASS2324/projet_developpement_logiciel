@@ -3,8 +3,12 @@
  * Composant ImageSimilarity
  * Gère la recherche et l'affichage des images similaires (par l'image entière ou par sous-région/ROI).
  */
-import { ref, watch} from "vue"
+import { ref, watch } from "vue"
 import api from '../../services/api'
+
+const emit = defineEmits<{
+  (e: 'select', id: number): void
+}>()
 
 // Paramètres reçus par le composant
 const props = defineProps<{
@@ -256,10 +260,16 @@ watch(() => props.imageId, () => {
 
     <!-- Résultats -->
     <div v-if="similarImages.length" class="similarity-results">
-      <div v-for="sim in similarImages" :key="sim.id" class="result-card-small">
+      <div 
+        v-for="sim in similarImages" 
+        :key="sim.id" 
+        class="result-card-small clickable"
+        @click="emit('select', sim.id)"
+        title="Ouvrir cette image"
+      >
         <div class="result-thumb">
           <img :src="`/images/${sim.id}`" loading="lazy" />
-          <div class="score-badge">{{ (sim.score * 100).toFixed(0) }}%</div>
+          <div class="score-badge">{{ (100 - sim.score * 100).toFixed(0) }}%</div>
         </div>
         <div class="result-info">
           <span class="result-id">#{{ sim.id }}</span>
@@ -469,6 +479,15 @@ watch(() => props.imageId, () => {
 .result-info {
   padding: 6px;
   text-align: center;
+}
+
+.result-card-small.clickable {
+  cursor: pointer;
+}
+
+.result-card-small.clickable:hover {
+  border-color: #646cff;
+  transform: translateY(-4px);
 }
 
 .result-id {

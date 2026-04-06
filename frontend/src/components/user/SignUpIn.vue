@@ -6,20 +6,32 @@ import { checkAuthStatus } from '../../auth'
 
 const router = useRouter()
 
-const isLogin = ref(true) // true = connexon, false = inscription
+// --- Paramètres du Formulaire ---
+// Définit si le formulaire est en mode connexion ou inscription
+const isLogin = ref(true) // Mode Connexion (true) ou Inscription (false)
+// Données saisies par l'utilisateur
 const username = ref('')
 const email = ref('')
 const password = ref('')
+
+// --- États de Retour ---
 const errorMessage = ref('')
 const successMessage = ref('')
 const isLoading = ref(false)
 
+/**
+ * Bascule entre Login et Register.
+ */
 const toggleMode = () => {
   isLogin.value = !isLogin.value
   errorMessage.value = ''
   successMessage.value = ''
 }
 
+/**
+ * Gère la soumission du formulaire de connexion ou d'inscription.
+ * Envoie les données au backend et gère la redirection ou le changement d'état.
+ */
 const handleSubmit = async () => {
   errorMessage.value = ''
   successMessage.value = ''

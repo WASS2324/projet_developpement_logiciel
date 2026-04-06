@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Composant ImageGallery
+ * Gère l'affichage de la grille d'images avec défilement infini et recherche.
+ */
 import { ref, onMounted, computed, onUnmounted } from "vue"
 import api from '../../services/api'
 import ImageInfos from './ImageInfos.vue'
@@ -34,8 +38,11 @@ const visibleImages = computed(() => {
   return images.value.slice(0, currentPage.value * itemsPerPage)
 })
 
+/**
+ * Gère le défilement infini (Infinite Scroll).
+ * Charge plus d'images quand on arrive en bas de la page.
+ */
 const handleScroll = () => {
-  // on regarde si on est proche du bas de la page
   const scrollY = window.scrollY
   const documentHeight = document.documentElement.scrollHeight
   const windowHeight = window.innerHeight
@@ -47,6 +54,9 @@ const handleScroll = () => {
   }
 }
 
+/**
+ * Récupère la liste initiale des images depuis le serveur.
+ */
 const fetchImages = async () => {
   try {
     const response = await api.get(props.apiEndpoint)
@@ -57,6 +67,9 @@ const fetchImages = async () => {
   }
 }
 
+/**
+ * Recherche des images selon les filtres sélectionnés (ID, Nom, Mot-clé).
+ */
 const searchImages = async () => {
   if (!searchQuery.value.trim()) {
     fetchImages()
@@ -74,6 +87,7 @@ const searchImages = async () => {
     const ids: number[] = response.data
     const all = images.value
 
+    // On reconstruit la liste en filtrant par les IDs retournés
     images.value = ids.map(
       id => all.find(img => img.id === id) ?? { id, name: `Image ${id}` }
     )
@@ -169,10 +183,17 @@ onUnmounted(() => {
   </div>
 
   <div class="gallery-right" v-if="selectedId">
+    <div class="sidebar-header-actions">
+      <button class="close-sidebar-btn" @click="selectedId = null">
+        <i class="fa-solid fa-xmark"></i> Fermer les détails
+      </button>
+    </div>
     <ImageInfos
       :imageId="selectedId"
       :imageName="images.find(img => img.id === selectedId)?.name || 'image.jpg'"
+      :ownerId="(images.find(img => img.id === selectedId) as any)?.userId"
       @deleted="() => { selectedId = null; fetchImages() }"
+      @select="(id) => selectedId = id"
     />
   </div>
 
@@ -400,5 +421,36 @@ body.night-mode-body .image-card:hover {
   .gallery-right {
     width: 100%;
   }
+}
+.sidebar-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.close-sidebar-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.close-sidebar-btn:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+body.night-mode-body .close-sidebar-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #94a3b8;
 }
 </style>

@@ -82,41 +82,21 @@ public class AuthController {
         }
     }
 
-    /**
-     * Vérifie si le client appelant possède une session Spring Security active.
-     * Interrogé par le frontend pour maintenir la synchronisation de l'état
-     * d'authentification avec la réalité du serveur, sans dépendre du cache local.
-     *
-     * @return 200 OK avec un objet JSON indiquant l'état, ex: {"authenticated":
-     *         true}.
-     */
-    @GetMapping("/status")
-    public ResponseEntity<?> getStatus() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean authenticated = auth != null && auth.isAuthenticated() && !auth.getPrincipal().equals("anonymousUser");
-        return ResponseEntity.ok(Collections.singletonMap("authenticated", authenticated));
-    }
-
     @GetMapping("/profile")
     public ResponseEntity<?> getProfile() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean authenticated = auth != null && auth.isAuthenticated() && !auth.getPrincipal().equals("anonymousUser");
 
         if (!authenticated) {
-            return ResponseEntity.ok(Map.of("authenticated", false));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
         String username = auth.getName();
-        try {
-            return userService.getUserByUsername(username)
-                    .map(user -> ResponseEntity.ok(Map.of(
-                            "authenticated", true,
-                            "username", user.getUsername(),
-                            "email", user.getEmail())))
-                    .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", "Database connection issue", "authenticated", true));
-        }
+        return userService.getUserByUsername(username)
+                .map(user -> ResponseEntity.ok(Map.of(
+                        "id", user.getId(),
+                        "username", user.getUsername(),
+                        "email", user.getEmail())))
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 }

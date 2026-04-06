@@ -2,6 +2,7 @@
 import axios from 'axios'
 import ThemeToggle from './components/ui/ThemeToggle.vue'
 import { checkAuthStatus, isAuthenticated } from './auth'
+import router from './router'
 
 const logout = async () => {
   try {
@@ -10,6 +11,7 @@ const logout = async () => {
     console.error(e)
   }
   checkAuthStatus()
+  window.location.href = '/'
 }
 </script>
 

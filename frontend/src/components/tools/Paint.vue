@@ -4,23 +4,26 @@ import api from '../../services/api';
 import { isAuthenticated } from '../../auth';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const ctx = ref<CanvasRenderingContext2D | null>(null); //paint context
-const isDrawing = ref(false); //drawing state
-const color = ref('#000000'); //default color
-const lineWidth = ref(5); //default line width
-const opacity = ref(1) // 1 = opaque, 0 = transparent
-const message = ref(''); //message state 
-const tool = ref<'pen' | 'eraser' | 'fill'>('pen')
-const undoStack = ref<ImageData[]>([])
-const redoStack = ref<ImageData[]>([])
-const isFullscreen = ref(false)
-const filename = ref('')
+const ctx = ref<CanvasRenderingContext2D | null>(null); // Contexte de dessin
+const isDrawing = ref(false); // État du tracé (en cours ou non)
+const color = ref('#000000'); // Couleur actuelle
+const lineWidth = ref(5); // Épaisseur du trait
+const opacity = ref(1) // Opacité (1 = opaque)
+const message = ref(''); // Message de statut
+const tool = ref<'pen' | 'eraser' | 'fill'>('pen') // Outil sélectionné
+const undoStack = ref<ImageData[]>([]) // Pile pour Annuler
+const redoStack = ref<ImageData[]>([]) // Pile pour Rétablir
+const isFullscreen = ref(false) // État plein écran
+const filename = ref('') // Nom du fichier pour l'export
 
+/**
+ * Initialisation du canvas et du contexte 2D au montage.
+ */
 onMounted(() => {
   if (canvasRef.value) {
     ctx.value = canvasRef.value.getContext('2d')
     if (ctx.value) {
-      // white background by default so that the image is not transparent
+      // Fond blanc par défaut pour éviter la transparence lors de l'export PNG
       ctx.value.fillStyle = '#ffffff'
       ctx.value.fillRect(0, 0, canvasRef.value.width, canvasRef.value.height)
       
@@ -30,6 +33,9 @@ onMounted(() => {
   }
 })
 
+/**
+ * Commence une action de dessin ou de remplissage.
+ */
 const startDrawing = (e: MouseEvent) => {
   saveState()
   if (tool.value === 'fill') {
@@ -37,9 +43,12 @@ const startDrawing = (e: MouseEvent) => {
     return
   }
   isDrawing.value = true
-  draw(e) //draw a point immediately when the mouse is pressed
+  draw(e)
 }
 
+/**
+ * Termine l'action de tracé.
+ */
 const stopDrawing = () => {
   isDrawing.value = false
   if (ctx.value) {
@@ -47,12 +56,14 @@ const stopDrawing = () => {
   }
 }
 
+/**
+ * Fonction de tracé continue.
+ */
 const draw = (e: MouseEvent) => {
   if (!isDrawing.value || !ctx.value || !canvasRef.value) return
 
-  // Allows to draw exactly under the mouse regardless of the scale
+  // Calcul des coordonnées tenant compte du redimensionnement du canvas
   const rect = canvasRef.value.getBoundingClientRect()
-  // calculating the scale factor between the canvas and the display
   const scaleX = canvasRef.value.width / rect.width
   const scaleY = canvasRef.value.height / rect.height
   const x = (e.clientX - rect.left) * scaleX
@@ -67,15 +78,15 @@ if (tool.value === 'pen') {
 }
 
 if (tool.value === 'eraser') {
-  ctx.value.globalCompositeOperation = 'destination-out'
+  ctx.value.globalCompositeOperation = 'destination-out' // Mode gomme
   ctx.value.globalAlpha = 1
 }
 
 
-  ctx.value.lineTo(x, y) // add the current position to the path
-  ctx.value.stroke() // draw the line
-  ctx.value.beginPath() // reset the path
-  ctx.value.moveTo(x, y) // move to the new position
+  ctx.value.lineTo(x, y) 
+  ctx.value.stroke() 
+  ctx.value.beginPath() 
+  ctx.value.moveTo(x, y) 
 
 }
 
@@ -202,6 +213,9 @@ const redo = () => {
   }
 }
 
+/**
+ * Sauvegarde le dessin actuel sur le serveur (format PNG).
+ */
 const saveImage = async () => {
   if (!canvasRef.value) return
 
@@ -344,7 +358,7 @@ onUnmounted(() => {
           <!-- Nouvelle Palette de Couleurs -->
           <div class="color-palette">
             <div 
-              v-for="c in ['#000000', '#ffffff', '#ff4d4f', '#4caf50', '#1890ff']" 
+              v-for="c in ['#000000', '#ffffff', '#ff4d4f', '#4caf50', '#1890ff', '#fadb14', '#722ed1']" 
               :key="c"
               class="color-swatch"
               :style="{ backgroundColor: c }"
