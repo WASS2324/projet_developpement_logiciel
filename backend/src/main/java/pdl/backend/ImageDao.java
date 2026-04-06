@@ -81,32 +81,28 @@ public class ImageDao implements Dao<Image> , InitializingBean {
         } catch (Exception e) {
             log.warn("Impossible de créer l'extension 'vector' (Droits administrateurs requis). Si elle n'est pas déjà installée, des erreurs liées aux vecteurs peuvent survenir.");
         }
-       jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18) , ai_desc vector(1000), user_id bigint REFERENCES users(id) ON DELETE CASCADE, user_id bigint) " // on
-                                                                                                                                                                            // rajoute
-                                                                                                                                                                        // widh
-                                                                                                                                                                            // et
-                                                                                                                                                                            // int
-                                                                                                                                                                            // pour
-                                                                                                                                                                            // effectuer
-                                                                                                                                                                            // des
-                                                                                                                                                                            // recherches
-                                                                                                                                                                            // plus
-                                                                                                                                                                            // efficaces
-        );
         jdbcTemplate.execute(
-                "CREATE TABLE IF NOT EXISTS images (id bigserial PRIMARY KEY, name character varying(255), type character varying(50), size bigint, width int, height int, rgb_desc vector(512), hsv_desc vector(64), grad_desc vector(18) , ai_desc vector(1000), user_id bigint REFERENCES users(id) ON DELETE CASCADE, user_id bigint) " // on
-                                                                                                                                                                            // rajoute
-                                                                                                                                                                        // widh
-                                                                                                                                                                            // et
-                                                                                                                                                                            // int
-                                                                                                                                                                            // pour
-                                                                                                                                                                            // effectuer
-                                                                                                                                                                            // des
-                                                                                                                                                                            // recherches
-                                                                                                                                                                            // plus
-                                                                                                                                                                  // efficaces
+                "CREATE TABLE IF NOT EXISTS images (" +
+                        "id bigserial PRIMARY KEY, " +
+                        "name character varying(255), " +
+                        "type character varying(50), " +
+                        "size bigint, " +
+                        "width int, " +
+                        "height int, " +
+                        "rgb_desc vector(512), " +
+                        "hsv_desc vector(64), " +
+                        "grad_desc vector(18), " +
+                        "ai_desc vector(1000), " +
+                        "user_id bigint REFERENCES users(id) ON DELETE CASCADE" +
+                        ")"
         );
+
+        // Ensure ai_desc column exists even if table was created in an older version
+        try {
+            jdbcTemplate.execute("ALTER TABLE images ADD COLUMN IF NOT EXISTS ai_desc vector(1000)");
+        } catch (Exception e) {
+            log.warn("Note: impossible d'ajouter la colonne ai_desc (elle existe peut-être déjà ou les droits sont insuffisants).");
+        }
         jdbcTemplate.execute(
                 "CREATE TABLE IF NOT EXISTS image_keywords (image_id bigint REFERENCES images(id) ON DELETE CASCADE, keyword character varying(255), PRIMARY KEY(image_id, keyword))");
         jdbcTemplate.execute(

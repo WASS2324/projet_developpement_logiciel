@@ -5,7 +5,8 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * Entité JPA représentant un commentaire laissé par un utilisateur sur une image.
+ * Entité JPA représentant un commentaire laissé par un utilisateur sur une
+ * image.
  */
 @Entity
 @Table(name = "comments")
@@ -32,7 +33,9 @@ public class Comment {
     /** Date et heure de création du commentaire. */
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
-    
-    // many-to-one relations could be added here later for easier fetching, 
-    // but focusing on basic ID-based linking for now.
+
+    /** Relation avec l'utilisateur ayant rédigé le commentaire. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "user_id", insertable = false, updatable = false)
+    private User user;
 }
