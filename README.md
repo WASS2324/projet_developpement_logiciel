@@ -16,7 +16,7 @@ Le projet suit une architecture **Client-Serveur** en deux parties distinctes :
 | Frontend | Vue.js 3 + Vite + TypeScript | `frontend/` |
 | Base de données | PostgreSQL + pgvector | — |
 
-![Schéma de la base de données](Doc/DB/DB_structure.png)
+![Schéma de la base de données](Doc/DB_struct.png)
 
 ---
 
