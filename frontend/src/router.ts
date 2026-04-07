@@ -5,22 +5,22 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
     name: "home",
-    component: () => import("./HomePage.vue"),
+    component: () => import("./pages/HomePage.vue"),
   },
   {
     path: "/paint",
     name: "paint",
-    component: () => import("./PaintPage.vue"),
+    component: () => import("./pages/PaintPage.vue"),
   },
   {
     path: "/login",
     name: "login",
-    component: () => import("./SignInUpPage.vue"),
+    component: () => import("./pages/SignInUpPage.vue"),
   },
   {
     path: "/profile",
     name: "profile",
-    component: () => import("./ProfilePage.vue"),
+    component: () => import("./pages/ProfilePage.vue"),
   }
 ];
 

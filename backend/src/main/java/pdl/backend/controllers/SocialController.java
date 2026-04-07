@@ -15,7 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Contrôleur REST gérant les interactions sociales (likes, commentaires) sur les images.
+ * Contrôleur REST gérant les interactions sociales (likes, commentaires) sur
+ * les images.
  */
 @RestController
 @RequestMapping("/images/{id}")
@@ -35,25 +36,29 @@ public class SocialController {
      * Récupère l'utilisateur connecté à partir des informations d'authentification.
      *
      * @param authentication Informations d'authentification de l'utilisateur
-     * @return Un {@link Optional} contenant l'utilisateur s'il est trouvé, sinon vide
+     * @return Un {@link Optional} contenant l'utilisateur s'il est trouvé, sinon
+     *         vide
      */
     private Optional<User> getAuthenticatedUser(Authentication authentication) {
-        if (authentication == null) return Optional.empty();
+        if (authentication == null)
+            return Optional.empty();
         return userRepository.findByUsername(authentication.getName());
     }
 
     /**
      * Permet à un utilisateur authentifié d'ajouter un "J'aime" à une image.
      *
-     * @param id Identifiant de l'image à aimer
+     * @param id             Identifiant de l'image à aimer
      * @param authentication Informations d'authentification de l'utilisateur
-     * @return 200 OK si le like a été ajouté, 401 UNAUTHORIZED si l'utilisateur n'est pas connecté
+     * @return 200 OK si le like a été ajouté, 401 UNAUTHORIZED si l'utilisateur
+     *         n'est pas connecté
      */
     @PostMapping("/like")
     public ResponseEntity<?> likeImage(@PathVariable long id, Authentication authentication) {
         Optional<User> userOpt = getAuthenticatedUser(authentication);
-        if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        
+        if (!userOpt.isPresent())
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
         imageDao.addLike(userOpt.get().getId(), id);
         return ResponseEntity.ok().build();
     }
@@ -61,15 +66,17 @@ public class SocialController {
     /**
      * Permet à un utilisateur authentifié de retirer son "J'aime" d'une image.
      *
-     * @param id Identifiant de l'image
+     * @param id             Identifiant de l'image
      * @param authentication Informations d'authentification de l'utilisateur
-     * @return 204 NO CONTENT si le like a été retiré, 401 UNAUTHORIZED si l'utilisateur n'est pas connecté
+     * @return 204 NO CONTENT si le like a été retiré, 401 UNAUTHORIZED si
+     *         l'utilisateur n'est pas connecté
      */
     @DeleteMapping("/like")
     public ResponseEntity<?> unlikeImage(@PathVariable long id, Authentication authentication) {
         Optional<User> userOpt = getAuthenticatedUser(authentication);
-        if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        
+        if (!userOpt.isPresent())
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
         imageDao.removeLike(userOpt.get().getId(), id);
         return ResponseEntity.noContent().build();
     }
@@ -88,35 +95,40 @@ public class SocialController {
     /**
      * Ajoute un commentaire à une image par un utilisateur authentifié.
      *
-     * @param id Identifiant de l'image
-     * @param body Corps de la requête contenant le texte du commentaire (clé "content")
+     * @param id             Identifiant de l'image
+     * @param body           Corps de la requête contenant le texte du commentaire
+     *                       (clé "content")
      * @param authentication Informations d'authentification de l'utilisateur
-     * @return 201 CREATED avec le commentaire créé, 400 BAD REQUEST si le contenu est vide, ou 401 UNAUTHORIZED si non connecté
+     * @return 201 CREATED avec le commentaire créé, 400 BAD REQUEST si le contenu
+     *         est vide, ou 401 UNAUTHORIZED si non connecté
      */
 
     @GetMapping("/like/state")
     public ResponseEntity<Boolean> getLikeState(@PathVariable long id, Authentication authentication) {
         Optional<User> userOpt = getAuthenticatedUser(authentication);
-        if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        
+        if (!userOpt.isPresent())
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
         return ResponseEntity.ok(imageDao.isLiked(userOpt.get().getId(), id));
     }
-    
+
     @PostMapping("/comments")
-    public ResponseEntity<?> addComment(@PathVariable long id, @RequestBody Map<String, String> body, Authentication authentication) {
+    public ResponseEntity<?> addComment(@PathVariable long id, @RequestBody Map<String, String> body,
+            Authentication authentication) {
         Optional<User> userOpt = getAuthenticatedUser(authentication);
-        if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        
+        if (!userOpt.isPresent())
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
         String content = body.get("content");
-        if (content == null || content.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body("Comment content cannot be empty");
+        if (content == null || content.trim().isEmpty() || content.length() > 1000) {
+            return ResponseEntity.badRequest().body("Comment content cannot be empty or too long");
         }
 
         Comment comment = new Comment();
         comment.setImageId(id);
         comment.setUserId(userOpt.get().getId());
         comment.setContent(content);
-        
+
         commentRepository.save(comment);
         return ResponseEntity.status(HttpStatus.CREATED).body(comment);
     }

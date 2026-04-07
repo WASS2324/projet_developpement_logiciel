@@ -1,8 +1,11 @@
 <script setup lang="ts">
+/**
+ * Composant ImageGallery
+ * Gère l'affichage de la grille d'images avec défilement infini et recherche.
+ */
 import { ref, onMounted, computed, onUnmounted } from "vue"
-import api from '../services/api'
+import api from '../../services/api'
 import ImageInfos from './ImageInfos.vue'
-import { isAuthenticated} from '../auth'
 
 interface Image {
   id: number
@@ -35,8 +38,11 @@ const visibleImages = computed(() => {
   return images.value.slice(0, currentPage.value * itemsPerPage)
 })
 
+/**
+ * Gère le défilement infini (Infinite Scroll).
+ * Charge plus d'images quand on arrive en bas de la page.
+ */
 const handleScroll = () => {
-  // on regarde si on est proche du bas de la page
   const scrollY = window.scrollY
   const documentHeight = document.documentElement.scrollHeight
   const windowHeight = window.innerHeight
@@ -48,6 +54,9 @@ const handleScroll = () => {
   }
 }
 
+/**
+ * Récupère la liste initiale des images depuis le serveur.
+ */
 const fetchImages = async () => {
   try {
     const response = await api.get(props.apiEndpoint)
@@ -58,6 +67,9 @@ const fetchImages = async () => {
   }
 }
 
+/**
+ * Recherche des images selon les filtres sélectionnés (ID, Nom, Mot-clé).
+ */
 const searchImages = async () => {
   if (!searchQuery.value.trim()) {
     fetchImages()
@@ -75,6 +87,7 @@ const searchImages = async () => {
     const ids: number[] = response.data
     const all = images.value
 
+    // On reconstruit la liste en filtrant par les IDs retournés
     images.value = ids.map(
       id => all.find(img => img.id === id) ?? { id, name: `Image ${id}` }
     )
@@ -104,26 +117,50 @@ onUnmounted(() => {
   <div class="gallery-left">
     <h2 v-if="props.title">{{ props.title }}</h2>
 
-    <div class="search-group" v-if="!props.hideSearch">
-      <div class="search-bar-row">
+    <div class="search-wrapper" v-if="!props.hideSearch">
+      <div class="search-main-bar">
+        <!-- Actions à gauche -->
+        <div class="search-left-actions">
+          <button @click="searchImages" class="search-icon-btn action-search" title="Rechercher">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </button>
+          <button @click="() => { searchQuery=''; fetchImages() }" class="search-icon-btn action-reset" title="Réinitialiser">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+        </div>
+
+        <!-- Input central -->
         <input
-          class="search-input"
+          class="modern-search-input"
           v-model="searchQuery"
-          placeholder="Rechercher..."
+          placeholder="Rechercher une image..."
           @keyup.enter="searchImages"
         />
 
-        <div class="search-options">
-          <label class="search-type-label">Type :</label>
-          <label><input type="checkbox" v-model="searchById"> ID</label>
-          <label><input type="checkbox" v-model="searchByName"> Nom</label>
-          <label><input type="checkbox" v-model="searchByKeyword"> Keyword</label>
+        <!-- Sélecteur de type à droite -->
+        <div class="search-type-selector">
+          <button 
+            :class="['type-pill', { active: searchById }]" 
+            @click="searchById = !searchById"
+            title="Chercher par ID"
+          >
+            ID
+          </button>
+          <button 
+            :class="['type-pill', { active: searchByName }]" 
+            @click="searchByName = !searchByName"
+            title="Chercher par Nom"
+          >
+            Nom
+          </button>
+          <button 
+            :class="['type-pill', { active: searchByKeyword }]" 
+            @click="searchByKeyword = !searchByKeyword"
+            title="Chercher par Mot-clé"
+          >
+            Mot-clé
+          </button>
         </div>
-      </div>
-
-      <div class="search-buttons">
-        <button @click="searchImages">Rechercher</button>
-        <button class="reset-btn" @click="() => { searchQuery=''; fetchImages() }">Réinitialiser</button>
       </div>
     </div>
 
@@ -146,10 +183,17 @@ onUnmounted(() => {
   </div>
 
   <div class="gallery-right" v-if="selectedId">
+    <div class="sidebar-header-actions">
+      <button class="close-sidebar-btn" @click="selectedId = null">
+        <i class="fa-solid fa-xmark"></i> Fermer les détails
+      </button>
+    </div>
     <ImageInfos
       :imageId="selectedId"
       :imageName="images.find(img => img.id === selectedId)?.name || 'image.jpg'"
+      :ownerId="(images.find(img => img.id === selectedId) as any)?.userId"
       @deleted="() => { selectedId = null; fetchImages() }"
+      @select="(id) => selectedId = id"
     />
   </div>
 
@@ -160,45 +204,125 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.search-input {
-  flex: 1;
-  padding: 8px;
-  box-sizing: border-box;
+.search-wrapper {
+  margin-bottom: 2rem;
+  width: 100%;
 }
 
-.search-bar-row {
+.search-main-bar {
   display: flex;
-  gap: 12px;
   align-items: center;
-}
-
-.search-type-label {
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-.search-group {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.search-options {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-
-
-.reset-btn {
-  background-color: transparent;
-  border: 1px solid rgba(136,136,136,0.4);
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   padding: 6px 12px;
-  border-radius: 4px;
+  gap: 12px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s ease;
+}
+
+.search-main-bar:focus-within {
+  border-color: #646cff;
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.1);
+}
+
+.search-left-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.search-icon-btn {
+  background: transparent;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  color: inherit;
+  transition: all 0.2s;
+  font-size: 1rem;
+}
+
+.action-search {
+  color: #646cff;
+}
+.action-search:hover {
+  background: rgba(100, 108, 255, 0.1);
+}
+
+.action-reset {
+  color: #94a3b8;
+}
+.action-reset:hover {
+  background: rgba(148, 163, 184, 0.1);
+  color: #ef4444;
+}
+
+.modern-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  color: #1e293b;
+  background: transparent;
+  padding: 4px 0;
+}
+
+.search-type-selector {
+  display: flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.type-pill {
+  border: none;
+  background: transparent;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.type-pill:hover {
+  color: #1e293b;
+}
+
+.type-pill.active {
+  background: white;
+  color: #646cff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+/* Mode Nuit */
+body.night-mode-body .search-main-bar {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+}
+
+body.night-mode-body .modern-search-input {
+  color: #f1f5f9;
+}
+
+body.night-mode-body .search-type-selector {
+  background: #0f172a;
+}
+
+body.night-mode-body .type-pill {
+  color: #94a3b8;
+}
+
+body.night-mode-body .type-pill.active {
+  background: #334155;
+  color: #818cf8;
 }
 
 .gallery-main-layout {
@@ -216,8 +340,6 @@ onUnmounted(() => {
   width: 700px;
   flex-shrink: 0;
 }
-
-
 
 .image-grid {
   display: grid;
@@ -292,22 +414,6 @@ body.night-mode-body .image-card:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-body.night-mode-body .search-input {
-   background-color: #2a2a2a;
-   color: #e0e0e0;
-   border-color: rgba(255,255,255,0.3);
-}
-
-body.night-mode-body button:not(.delete-btn):not(.download-btn) {
-    background-color: #333;
-    color: #e0e0e0;
-    border: 1px solid rgba(255,255,255,0.3);
-}
-
-body.night-mode-body button:not(.delete-btn):not(.download-btn):hover {
-    background-color: #444;
-}
-
 @media (max-width: 1100px) {
   .gallery-main-layout {
     flex-direction: column;
@@ -315,5 +421,36 @@ body.night-mode-body button:not(.delete-btn):not(.download-btn):hover {
   .gallery-right {
     width: 100%;
   }
+}
+.sidebar-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.close-sidebar-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.close-sidebar-btn:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+body.night-mode-body .close-sidebar-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #94a3b8;
 }
 </style>

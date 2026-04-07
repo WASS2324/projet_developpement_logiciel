@@ -1,25 +1,37 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import api from '../services/api'
+import api from '../../services/api'
 import { useRouter } from 'vue-router'
-import { checkAuthStatus } from '../auth'
+import { checkAuthStatus } from '../../auth'
 
 const router = useRouter()
 
-const isLogin = ref(true) // true = connexon, false = inscription
+// --- Paramètres du Formulaire ---
+// Définit si le formulaire est en mode connexion ou inscription
+const isLogin = ref(true) // Mode Connexion (true) ou Inscription (false)
+// Données saisies par l'utilisateur
 const username = ref('')
 const email = ref('')
 const password = ref('')
+
+// --- États de Retour ---
 const errorMessage = ref('')
 const successMessage = ref('')
 const isLoading = ref(false)
 
+/**
+ * Bascule entre Login et Register.
+ */
 const toggleMode = () => {
   isLogin.value = !isLogin.value
   errorMessage.value = ''
   successMessage.value = ''
 }
 
+/**
+ * Gère la soumission du formulaire de connexion ou d'inscription.
+ * Envoie les données au backend et gère la redirection ou le changement d'état.
+ */
 const handleSubmit = async () => {
   errorMessage.value = ''
   successMessage.value = ''
@@ -230,8 +242,8 @@ const handleSubmit = async () => {
 
 .input-wrapper input:focus {
   outline: none;
-  border-color: #4CAF50;
-  box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+  border-color: #646cff;
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.1);
 }
 
 .alert {
@@ -252,13 +264,13 @@ const handleSubmit = async () => {
 }
 
 .alert.success {
-  background-color: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
+  background-color: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
 }
 
 .submit-btn {
-  background-color: #4CAF50;
+  background-color: #646cff;
   color: white;
   border: none;
   padding: 14px;
@@ -275,7 +287,7 @@ const handleSubmit = async () => {
 }
 
 .submit-btn:hover:not(:disabled) {
-  background-color: #43a047;
+  background-color: #535bf2;
 }
 
 .submit-btn:active:not(:disabled) {
@@ -283,7 +295,7 @@ const handleSubmit = async () => {
 }
 
 .submit-btn:disabled {
-  background-color: #a5d6a7;
+  background-color: #c7d2fe;
   cursor: not-allowed;
 }
 
@@ -295,14 +307,14 @@ const handleSubmit = async () => {
 }
 
 .toggle-link {
-  color: #4CAF50;
+  color: #646cff;
   font-weight: 600;
   text-decoration: none;
   transition: color 0.2s;
 }
 
 .toggle-link:hover {
-  color: #388E3C;
+  color: #535bf2;
   text-decoration: underline;
 }
 
@@ -334,8 +346,8 @@ body.night-mode-body .input-wrapper input {
 }
 
 body.night-mode-body .input-wrapper input:focus {
-  border-color: #66bb6a;
-  box-shadow: 0 0 0 3px rgba(102, 187, 106, 0.15);
+  border-color: #646cff;
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.15);
 }
 
 body.night-mode-body .input-icon {
@@ -347,11 +359,11 @@ body.night-mode-body .auth-footer {
 }
 
 body.night-mode-body .toggle-link {
-  color: #66bb6a;
+  color: #646cff;
 }
 
 body.night-mode-body .toggle-link:hover {
-  color: #81c784;
+  color: #535bf2;
 }
 
 body.night-mode-body .alert.error {
@@ -361,8 +373,8 @@ body.night-mode-body .alert.error {
 }
 
 body.night-mode-body .alert.success {
-  background-color: #1b3a1d;
-  color: #a5d6a7;
-  border-color: #2a5a2d;
+  background-color: #1e1b4b;
+  color: #c7d2fe;
+  border-color: #312e81;
 }
 </style>

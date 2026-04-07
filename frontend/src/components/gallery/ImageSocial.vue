@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import axios from 'axios'
-import { isAuthenticated } from '../auth'
+import { isAuthenticated } from '../../auth'
 
 const props = defineProps<{ imageId: number }>()
 
 interface Comment {
   id: number
   userId: number
+  user?: {
+    id: number
+    username: string
+  }
   content: string
   createdAt: string
 }
@@ -152,7 +156,7 @@ watch(showComments, (val) => {
         
         <div v-for="c in comments" :key="c.id" class="comment-item">
           <div class="comment-header">
-            <strong>Utilisateur #{{ c.userId }}</strong>
+            <strong>{{ c.user?.username || 'Utilisateur #' + c.userId }}</strong>
             <span class="comment-date">{{ formatDate(c.createdAt) }}</span>
           </div>
           <p class="comment-content">{{ c.content }}</p>

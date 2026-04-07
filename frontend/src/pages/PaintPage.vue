@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Paint from './components/Paint.vue'
+import Paint from '../components/tools/Paint.vue'
 </script>
 
 <template>
