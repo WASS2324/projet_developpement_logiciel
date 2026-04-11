@@ -13,23 +13,23 @@ import java.util.stream.Collectors;
 import java.util.List;
 
 /**
- * Classe utilitaire chargée de l'extraction de caractéristiques sémantiques d'images
- * en utilisant un modèle de Deep Learning pré-entraîné (par défaut ResNet50 via DJL).
+ * Utility class responsible for extracting semantic image features
+ * using a pre-trained Deep Learning model (ResNet50 by default via DJL).
  */
 public class AIEvaluator {
     
-    // Utilisation de variables statiques pour garantir que le modèle lourd 
+    // Using static variables to ensure the heavy model is loaded only once in memory
     private static ZooModel<Image, Classifications> model;
     private static Predictor<Image, Classifications> predictor;
 
     /*
-     * Bloc d'initialisation statique.
-     * Configure et télécharge automatiquement le modèle de classification d'images 
-     * depuis le Model Zoo au lancement du serveur Spring Boot.
+     * Static initialization block.
+     * Automatically configures and downloads the image classification model 
+     * from the Model Zoo when the Spring Boot server starts.
      */
     static {
         try {
-            System.out.println(" Initialisation du moteur IA (ResNet50)...");
+            System.out.println(" Initializing AI Engine (ResNet50)...");
             Criteria<Image, Classifications> criteria = Criteria.builder()
                     .optApplication(Application.CV.IMAGE_CLASSIFICATION)
                     .setTypes(Image.class, Classifications.class)
@@ -37,45 +37,45 @@ public class AIEvaluator {
 
             model = criteria.loadModel();
             predictor = model.newPredictor();
-            System.out.println(" Moteur IA prêt pour l'extraction de vecteurs !");
+            System.out.println(" AI Engine ready for vector extraction!");
         } catch (Exception e) {
-            System.err.println(" Erreur lors du chargement de l'IA : " + e.getMessage());
+            System.err.println(" Error loading AI: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
     /**
-     * Analyse une image brute et extrait un vecteur de probabilités sémantiques.
-     * Les dimensions du vecteur sont triées alphabétiquement par classe d'objet 
-     * afin de garantir un alignement sémantique constant pour la comparaison en base de données.
+     * Analyzes a raw image and extracts a semantic probability vector.
+     * The dimensions of the vector are sorted alphabetically by object class 
+     * to guarantee constant semantic alignment for database comparison.
      *
-     * @param imageData Le tableau d'octets (byte[]) représentant le fichier image.
-     * @return Un tableau de float représentant le vecteur de caractéristiques (1000 dimensions), 
-     * ou un tableau vide en cas d'erreur d'analyse.
+     * @param imageData The byte array representing the image file.
+     * @return A float array representing the feature vector (1000 dimensions), 
+     * or an empty array in case of analysis error.
      */
     public static float[] getAIVector(byte[] imageData) {
         try {
-            // Conversion du flux binaire en objet Image manipulable par DJL
+            // Convert binary stream to an Image object usable by DJL
             Image img = ImageFactory.getInstance().fromInputStream(new ByteArrayInputStream(imageData));
             
-            // Inférence du modèle sur l'image
+            // Model inference on the image
             Classifications result = predictor.predict(img);
             
-            // 1. Récupération explicite de la liste des prédictions
+            // 1. Explicit retrieval of the predictions list
             List<Classifications.Classification> items = result.items();
 
-            // 2. Tri alphabétique strict des classes pour assurer l'alignement sémantique des dimensions
-            // (ex: l'index 0 sera toujours la même classe pour toutes les images traitées)
+            // 2. Strict alphabetical sorting of classes to ensure semantic alignment of dimensions
+            // (e.g., index 0 will always be the same class for all processed images)
             List<Classifications.Classification> sortedItems = items.stream()
                     .sorted((a, b) -> a.getClassName().compareTo(b.getClassName()))
                     .collect(Collectors.toList());
             
-            // 3. Conversion de la liste d'objets en un tableau primitif de probabilités
-            float[] vecteur = new float[sortedItems.size()];
+            // 3. Conversion of the object list into a primitive array of probabilities
+            float[] vector = new float[sortedItems.size()];
             for (int i = 0; i < sortedItems.size(); i++) {
                 vector[i] = (float) sortedItems.get(i).getProbability();
             }
-            return vecteur;
+            return vector;
             
         } catch (Exception e) {
             e.printStackTrace();
