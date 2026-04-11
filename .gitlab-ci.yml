@@ -19,13 +19,9 @@ build_job:
     paths: 
       - backend/target/
       - "*/target"
-  tags:
-      - docker
 
 test_job:
   stage: test
   script:
     - find . -name "*.class" -exec touch {} \+
     - mvn -f backend/pom.xml $MAVEN_CLI_OPTS test
-  tags:
-      - docker
