@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Service gérant la logique métier liée aux utilisateurs (inscription, recherche).
+ * Service managing business logic related to users (registration, lookup).
  */
 @Service
 public class UserService {
@@ -23,21 +23,21 @@ public class UserService {
     }
 
     /**
-     * Inscrit un nouvel utilisateur en vérifiant que le nom d'utilisateur et l'email ne sont pas déjà pris,
-     * et en hachant le mot de passe avant la sauvegarde.
+     * Registers a new user by verifying that the username and email are not already taken,
+     * and hashing the password before saving.
      *
-     * @param username Le nom d'utilisateur souhaité
-     * @param email L'adresse email de l'utilisateur
-     * @param password Le mot de passe en clair (sera haché en base)
-     * @return L'entité {@link User} nouvellement sauvegardée
-     * @throws RuntimeException Si le nom d'utilisateur ou l'email est déjà utilisé
+     * @param username The desired username
+     * @param email    The user's email address
+     * @param password The plaintext password (will be hashed before storage)
+     * @return The newly saved {@link User} entity
+     * @throws RuntimeException If the username or email is already in use
      */
     public User registerUser(String username, String email, String password) {
         if (userRepository.existsByUsername(username)) {
-            throw new RuntimeException("Nom d'utilisateur déjà pris");
+            throw new RuntimeException("Username already taken");
         }
         if (userRepository.existsByEmail(email)) {
-            throw new RuntimeException("Email déjà utilisé");
+            throw new RuntimeException("Email already in use");
         }
 
         User user = new User();
@@ -49,29 +49,29 @@ public class UserService {
     }
 
     /**
-     * Récupère la liste de tous les utilisateurs inscrits.
+     * Returns a list of all registered users.
      *
-     * @return Une liste contenant tous les objets {@link User}
+     * @return A list containing all {@link User} objects
      */
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
 
     /**
-     * Recherche un utilisateur par son identifiant unique.
+     * Finds a user by their unique identifier.
      *
-     * @param id L'identifiant de l'utilisateur
-     * @return Un {@link Optional} contenant l'utilisateur s'il existe, sinon vide
+     * @param id The user's ID
+     * @return An {@link Optional} containing the user if found, otherwise empty
      */
     public Optional<User> getUserById(Long id) {
         return userRepository.findById(id);
     }
 
     /**
-     * Recherche un utilisateur par son nom d'utilisateur.
+     * Finds a user by their username.
      *
-     * @param username Le nom d'utilisateur exact
-     * @return Un {@link Optional} contenant l'utilisateur correspondant, sinon vide
+     * @param username The exact username to search for
+     * @return An {@link Optional} containing the matching user, otherwise empty
      */
     public Optional<User> getUserByUsername(String username) {
         return userRepository.findByUsername(username);

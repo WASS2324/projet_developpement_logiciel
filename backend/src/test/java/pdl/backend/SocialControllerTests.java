@@ -64,7 +64,7 @@ public class SocialControllerTests {
         when(imageDAO.isValidImageBytes(any())).thenReturn(true);
     }
 
-    // --- Tests commentaires ---
+    // --- Comment tests ---
 
     @Test
     public void addCommentShouldReturnSuccess() throws Exception {
@@ -102,7 +102,7 @@ public class SocialControllerTests {
 
     @Test
     public void addCommentExactLimitShouldReturnSuccess() throws Exception {
-        // exactement 1000 caractères — la limite doit être incluse
+        // exactly 1000 characters — the limit must be inclusive
         String exactLimit = "a".repeat(1000);
         mockMvc.perform(
                 MockMvcRequestBuilders.post("/images/0/comments")
@@ -136,7 +136,7 @@ public class SocialControllerTests {
         verify(commentRepository).findByImageId(0L);
     }
 
-    // --- Tests likes ---
+    // --- Like tests ---
 
     @Test
     public void likeImageShouldReturnSuccess() throws Exception {

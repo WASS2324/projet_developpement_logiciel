@@ -154,7 +154,7 @@ public class ImageControllerTests {
 	@Test
 	public void deleteImageShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
-		when(image.getUserId()).thenReturn(1L); // Le créateur de l'image est le testUser (id=1L)
+		when(image.getUserId()).thenReturn(1L); // The image creator is testUser (id=1L)
 		doNothing().when(imageDAO).delete(image);
 
 		mockMvc.perform(delete("/images/0").with(csrf()))
@@ -178,7 +178,7 @@ public class ImageControllerTests {
 	@Test
 	public void addingKeywordByOwnerShouldReturnSuccess() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
-		when(image.getUserId()).thenReturn(1L); // Le créateur de l'image est le testUser (id=1L)
+		when(image.getUserId()).thenReturn(1L); // The image creator is testUser (id=1L)
 		doNothing().when(imageDAO).addKeyword(0L, "nature");
 
 		mockMvc.perform(
@@ -194,7 +194,7 @@ public class ImageControllerTests {
 	@Test
 	public void addingKeywordByNotOwnerShouldReturnForbidden() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
-		when(image.getUserId()).thenReturn(2L); // L'image appartient à ID=2, alors que testUser est ID=1
+		when(image.getUserId()).thenReturn(2L); // The image belongs to ID=2, while testUser is ID=1
 
 		mockMvc.perform(
 				MockMvcRequestBuilders.put("/images/0/keywords")
@@ -220,7 +220,7 @@ public class ImageControllerTests {
 		verify(imageDAO, never()).addKeyword(anyLong(), anyString());
 	}
 
-	// --- Tests suppression de keyword ---
+	// --- Keyword removal tests ---
 
 	@Test
 	public void removingKeywordByOwnerShouldReturnSuccess() throws Exception {
@@ -242,7 +242,7 @@ public class ImageControllerTests {
 	@Test
 	public void removingKeywordByNotOwnerShouldReturnForbidden() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
-		when(image.getUserId()).thenReturn(2L); // L'image appartient à ID=2, testUser est ID=1
+		when(image.getUserId()).thenReturn(2L); // The image belongs to ID=2, testUser is ID=1
 
 		mockMvc.perform(
 				MockMvcRequestBuilders.delete("/images/0/keywords")
@@ -257,7 +257,7 @@ public class ImageControllerTests {
 	public void removingNonExistentKeywordShouldReturnBadRequest() throws Exception {
 		when(imageDAO.retrieve(0L)).thenReturn(Optional.ofNullable(image));
 		when(image.getUserId()).thenReturn(1L);
-		when(image.getKeywords()).thenReturn(new ArrayList<>()); // liste vide — le keyword n'existe pas
+		when(image.getKeywords()).thenReturn(new ArrayList<>()); // empty list — the keyword does not exist
 
 		mockMvc.perform(
 				MockMvcRequestBuilders.delete("/images/0/keywords")

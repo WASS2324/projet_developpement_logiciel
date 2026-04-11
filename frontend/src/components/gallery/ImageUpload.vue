@@ -74,22 +74,24 @@ const uploadImage = async () => {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  margin-bottom: 1.25rem;
 }
 
 .upload-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 6px 12px;
-  border-radius: 30px;
-  border: 1px solid rgba(136, 136, 136, 0.2);
-  transition: all 0.3s ease;
+  gap: 10px;
+  background: var(--bg-elevated);
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
 }
 
 .upload-controls:hover {
-  border-color: #646cff;
-  background: rgba(100, 108, 255, 0.05);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .hidden-input {
@@ -101,80 +103,71 @@ const uploadImage = async () => {
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  color: #666;
-  font-size: 1.2rem;
-  transition: color 0.2s;
+  color: var(--text-muted);
+  font-size: 1rem;
+  transition: color var(--t) var(--ease);
   max-width: 200px;
 }
 
 .file-label:hover {
-  color: #646cff;
+  color: var(--accent);
 }
 
 .file-label.has-file {
-  color: #646cff;
+  color: var(--accent);
 }
 
 .file-name {
-  font-size: 0.85rem;
+  font-size: 0.825rem;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--text-secondary);
 }
 
 .post-btn {
-  background: #646cff;
-  color: white;
+  background: var(--accent);
+  color: #fff;
   border: none;
   width: 36px;
   height: 36px;
   border-radius: 50%;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(100, 108, 255, 0.3);
+  transition: background var(--t) var(--ease), transform var(--t) var(--ease);
+  box-shadow: 0 2px 8px var(--accent-ring);
 }
 
 .post-btn:hover:not(:disabled) {
-  background: #535bf2;
-  transform: scale(1.1);
+  background: var(--accent-hover);
+  transform: scale(1.08);
 }
 
 .post-btn:disabled {
-  background: #ccc;
+  background: var(--border);
+  color: var(--text-muted);
   box-shadow: none;
   cursor: not-allowed;
+  transform: none;
 }
 
 .status-msg {
   font-size: 0.8rem;
-  font-weight: bold;
-  color: #646cff;
+  font-weight: 600;
+  color: var(--success);
   margin: 0;
 }
 
 .status-msg.error {
-  color: #ff4d4f;
-}
-
-body.night-mode-body .file-label {
-  color: #aaa;
-}
-
-body.night-mode-body .file-label:hover {
-  color: #818cf8;
-}
-
-body.night-mode-body .post-btn:disabled {
-  background: #444;
-  color: #666;
+  color: var(--danger);
 }
 
 .fade-enter-active, .fade-leave-active {
-  transition: opacity 0.5s;
+  transition: opacity 0.4s var(--ease);
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;

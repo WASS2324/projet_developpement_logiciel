@@ -11,19 +11,18 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 
 /**
- * Utilitaires d'extraction de caractéristiques (histogrammes) à partir d'images.
+ * Utilities for extracting feature vectors (histograms) from images.
  *
- * Ces vecteurs servent à comparer la similarité entre images.
+ * These vectors are used to compare image similarity.
  */
 public class ImageFeatures {
 
-    // Besoin 3.3 : Histogramme 3D RGB
-    // On divise par exemple chaque canal R, G, B en 4 bins (4x4x4 = 64 dimensions)
+    // 3D RGB histogram: each R, G, B channel divided into 4 bins (4x4x4 = 64 dimensions)
     /**
-     * Extrait un histogramme RGB (3 dimensions) depuis une image.
+     * Extracts a 3D RGB histogram from an image.
      *
-     * @param image Image source
-     * @return vecteur normalisé de 64 valeurs (4x4x4 bins)
+     * @param image Source image
+     * @return Normalized vector of 64 values (4x4x4 bins)
      */
     public static double[] extractRGBHistogram(BufferedImage image) {
         Planar<GrayU8> rgb = ConvertBufferedImage.convertFromPlanar(image, null, true, GrayU8.class);
@@ -47,20 +46,20 @@ public class ImageFeatures {
             }
         }
         
-        // Normalisation
+        // Normalize
         for (int i = 0; i < histogram.length; i++) {
             histogram[i] /= numPixels;
         }
-        
+
         return histogram;
     }
 
-    // Besoin 3.2 : Histogramme 2D Teinte/Saturation
+    // 2D Hue/Saturation histogram
     /**
-     * Extrait un histogramme 2D Teinte/Saturation (HSV) depuis une image.
+     * Extracts a 2D Hue/Saturation (HSV) histogram from an image.
      *
-     * @param image Image source
-     * @return vecteur normalisé de 64 valeurs (8x8 bins)
+     * @param image Source image
+     * @return Normalized vector of 64 values (8x8 bins)
      */
     public static double[] extractHS2DHistogram(BufferedImage image) {
         Planar<GrayF32> rgb = ConvertBufferedImage.convertFromPlanar(image, null, true, GrayF32.class);
@@ -74,8 +73,8 @@ public class ImageFeatures {
 
         for (int y = 0; y < hsv.height; y++) {
             for (int x = 0; x < hsv.width; x++) {
-                float hue = hsv.getBand(0).get(x, y); // de 0 à 2*PI
-                float sat = hsv.getBand(1).get(x, y); // de 0 à 1
+                float hue = hsv.getBand(0).get(x, y); // 0 to 2*PI
+                float sat = hsv.getBand(1).get(x, y); // 0 to 1
 
                 int hBin = (int) ((hue / (2 * Math.PI)) * hueBins);
                 if (hBin >= hueBins) hBin = hueBins - 1;
@@ -94,12 +93,12 @@ public class ImageFeatures {
         return histogram;
     }
 
-    // Besoin 3.1 : Histogramme 1D Orientations du gradient
+    // 1D gradient orientation histogram
     /**
-     * Extrait un histogramme d'orientation de gradient (1D) depuis une image.
+     * Extracts a 1D gradient orientation histogram from an image.
      *
-     * @param image Image source
-     * @return vecteur normalisé de 64 valeurs (orientation sur 360°)
+     * @param image Source image
+     * @return Normalized vector of 64 values (orientations over 360°)
      */
     public static double[] extractGradientOrientationHistogram(BufferedImage image) {
         GrayU8 gray = ConvertBufferedImage.convertFromSingle(image, null, GrayU8.class);
@@ -108,7 +107,7 @@ public class ImageFeatures {
 
         boofcv.alg.filter.derivative.GImageDerivativeOps.gradient(boofcv.alg.filter.derivative.DerivativeType.PREWITT, gray, derivX, derivY, boofcv.struct.border.BorderType.EXTENDED);
 
-        int orientationBins = 64; // Toujours 64 pour garder la même taille dans la BDD
+        int orientationBins = 64; // Always 64 to maintain a consistent vector size in the database
         double[] histogram = new double[orientationBins];
         int numPixels = gray.width * gray.height;
 
@@ -117,12 +116,12 @@ public class ImageFeatures {
                 float dx = derivX.get(x, y);
                 float dy = derivY.get(x, y);
 
-                // Ignore les gradients trop faibles
+                // Skip negligible gradients
                 if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) continue;
 
-                // angle de -PI à PI
+                // Angle in range -PI to PI
                 double angle = Math.atan2(dy, dx);
-                // On met l'angle de 0 à 2*PI
+                // Shift angle to range 0 to 2*PI
                 if (angle < 0) angle += 2 * Math.PI;
 
                 int bin = (int) ((angle / (2 * Math.PI)) * orientationBins);
@@ -132,7 +131,7 @@ public class ImageFeatures {
             }
         }
 
-        // Normalisation
+        // Normalize
         for (int i = 0; i < histogram.length; i++) {
             histogram[i] /= numPixels;
         }

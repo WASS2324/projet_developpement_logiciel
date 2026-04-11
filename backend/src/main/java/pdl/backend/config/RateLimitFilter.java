@@ -21,7 +21,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
-    // Configuration : 10 requêtes par minute par IP
+    // Rate limit: 10 requests per minute per IP
     private Bucket createNewBucket() {
         Bandwidth limit = Bandwidth.classic(10, Refill.greedy(10, Duration.ofMinutes(1)));
         return Bucket.builder().addLimit(limit).build();
@@ -34,7 +34,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        // On ne limite que le LOGIN et l'UPLOAD (POST /images)
+        // Only rate-limit LOGIN and UPLOAD (POST /images)
         if (path.equals("/auth/login") || (path.equals("/images") && method.equals("POST"))) {
             String clientIp = request.getRemoteAddr();
             Bucket bucket = buckets.computeIfAbsent(clientIp, k -> createNewBucket());
@@ -43,7 +43,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 filterChain.doFilter(request, response);
             } else {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.getWriter().write("Trop de requêtes. Réessayez dans une minute.");
+                response.getWriter().write("Too many requests. Please try again in a minute.");
             }
         } else {
             filterChain.doFilter(request, response);

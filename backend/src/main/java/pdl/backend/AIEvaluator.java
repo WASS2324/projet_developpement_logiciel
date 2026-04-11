@@ -12,51 +12,51 @@ import java.io.ByteArrayInputStream;
 import java.util.stream.Collectors;
 
 public class AIEvaluator {
-    
-    // On garde le modèle en mémoire (static) pour ne pas le recharger à chaque image !
+
+    // Model is kept in memory (static) to avoid reloading it for every image
     private static ZooModel<Image, Classifications> model;
     private static Predictor<Image, Classifications> predictor;
 
     static {
         try {
-            System.out.println("🤖 Initialisation du moteur IA (ResNet50)...");
+            System.out.println("Initializing AI engine (ResNet50)...");
             Criteria<Image, Classifications> criteria = Criteria.builder()
                     .optApplication(Application.CV.IMAGE_CLASSIFICATION)
                     .setTypes(Image.class, Classifications.class)
                     .build();
-            
+
             model = criteria.loadModel();
             predictor = model.newPredictor();
-            System.out.println("✅ Moteur IA prêt pour l'extraction de vecteurs !");
+            System.out.println("AI engine ready for vector extraction.");
         } catch (Exception e) {
-            System.err.println("❌ Erreur lors du chargement de l'IA : " + e.getMessage());
+            System.err.println("Error loading AI model: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
     /**
-     * Prend une image brute et renvoie son vecteur IA de 1000 dimensions trié.
+     * Takes raw image bytes and returns a sorted 1000-dimension AI feature vector.
      */
     public static float[] getAIVector(byte[] imageData) {
         try {
             Image img = ImageFactory.getInstance().fromInputStream(new ByteArrayInputStream(imageData));
-            
+
             Classifications result = predictor.predict(img);
-            
-            // 1. On récupère la liste brute (Java comprend le type grâce à 'var')
+
+            // 1. Retrieve the raw item list
             var items = result.items();
-            
-            // 2. On utilise un Stream pour trier par ordre alphabétique SANS perdre le type !
+
+            // 2. Sort alphabetically using a Stream without losing the generic type
             var sortedItems = items.stream()
                     .sorted((a, b) -> a.getClassName().compareTo(b.getClassName()))
                     .collect(Collectors.toList());
-            
-            // 3. On extrait les probabilités maintenant qu'elles sont rangées
-            float[] vecteur = new float[sortedItems.size()];
+
+            // 3. Extract probabilities now that items are sorted
+            float[] vector = new float[sortedItems.size()];
             for (int i = 0; i < sortedItems.size(); i++) {
-                vecteur[i] = (float) sortedItems.get(i).getProbability();
+                vector[i] = (float) sortedItems.get(i).getProbability();
             }
-            return vecteur;
+            return vector;
         } catch (Exception e) {
             e.printStackTrace();
             return new float[0];

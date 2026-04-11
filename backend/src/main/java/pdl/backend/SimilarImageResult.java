@@ -1,17 +1,17 @@
 package pdl.backend;
 
 /**
- * Résultat d'une recherche d'image similaire.
+ * Result of a similar image search.
  *
- * Contient l'ID de l'image et la distance/score de similarité.
+ * Contains the image ID and the similarity distance/score.
  */
 public class SimilarImageResult {
     private long id;
     private double score;
 
     /**
-     * @param id Identifiant de l'image
-     * @param score Score de similarité (plus bas = plus proche)
+     * @param id    ID of the image
+     * @param score Similarity score (lower = closer match)
      */
     public SimilarImageResult(long id, double score) {
         this.id = id;

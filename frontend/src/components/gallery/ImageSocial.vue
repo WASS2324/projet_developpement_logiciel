@@ -31,7 +31,7 @@ const loadLikes = async () => {
     const res = await axios.get(`/images/${props.imageId}/likes/count`)
     likeCount.value = res.data
   } catch (e) {
-    console.error("Erreur récupération likes", e)
+    console.error("Error fetching like count", e)
   }
 }
 
@@ -44,11 +44,11 @@ const loadLikeState = async () => {
     const res = await axios.get(`/images/${props.imageId}/like/state`)
     isLikedByMe.value = res.data
   } catch (e) {
-    console.error("Erreur récupération état du like", e)
+    console.error("Error fetching like state", e)
   }
 }
 
-// Utilisation du statut isLikedByMe renvoyé par le backend
+// Use the isLikedByMe status returned by the backend
 const toggleLike = async () => {
   if (!isAuthenticated.value || isLiking.value) return
   isLiking.value = true
@@ -62,7 +62,7 @@ const toggleLike = async () => {
       isLikedByMe.value = true
     }
   } catch (e) {
-    console.error("Erreur ajout/retrait de like", e)
+    console.error("Error toggling like", e)
   } finally {
     await loadLikes()
     isLiking.value = false
@@ -169,182 +169,185 @@ watch(showComments, (val) => {
 
 <style scoped>
 .social-section {
-  margin-top: 1.5rem;
-  background: rgba(0,0,0,0.02);
-  border-radius: 8px;
+  background: var(--bg-subtle);
+  border-radius: var(--r-lg);
   overflow: hidden;
-  border: 1px solid rgba(136,136,136,0.1);
-}
-
-body.night-mode-body .social-section {
-  background: rgba(255,255,255,0.03);
-  border-color: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
 }
 
 .social-header {
   display: flex;
-  border-bottom: 1px solid rgba(136,136,136,0.1);
-}
-
-body.night-mode-body .social-header {
-  border-bottom-color: rgba(255,255,255,0.05);
+  border-bottom: 1px solid var(--border);
 }
 
 .like-btn, .toggle-btn {
   flex: 1;
-  padding: 12px;
+  padding: 11px 12px;
   border: none;
   background: transparent;
   font-weight: 600;
+  font-size: 0.875rem;
+  font-family: inherit;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: background 0.2s;
-  color: inherit;
+  gap: 7px;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+  color: var(--text-secondary);
 }
 
 .like-btn:hover:not(:disabled), .toggle-btn:hover {
-  background: rgba(136,136,136,0.1);
+  background: var(--border-muted);
+  color: var(--text);
 }
 
 .like-btn:disabled {
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
 .like-btn {
-  border-right: 1px solid rgba(136,136,136,0.1);
-}
-
-body.night-mode-body .like-btn {
-  border-right-color: rgba(255,255,255,0.05);
+  border-right: 1px solid var(--border);
 }
 
 .liked-icon {
-  color: #e91e63;
-  font-size: 1.1rem;
+  color: #E11D48;
 }
 
+/* Comments */
 .comments-container {
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .comments-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 1rem;
-  max-height: 250px;
+  gap: 8px;
+  max-height: 240px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 .comment-item {
-  background: #fff;
-  padding: 12px;
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-  border: 1px solid rgba(0,0,0,0.05);
-}
-
-body.night-mode-body .comment-item {
-  background: #2a2a2a;
-  border-color: rgba(255,255,255,0.05);
+  background: var(--bg-elevated);
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
 }
 
 .comment-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
-  margin-bottom: 8px;
-  color: #555;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+  color: var(--text-muted);
 }
 
-body.night-mode-body .comment-header {
-  color: #aaa;
+.comment-header strong {
+  color: var(--text-secondary);
+  font-weight: 600;
 }
 
 .comment-content {
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.4;
+  font-size: 0.9rem;
+  line-height: 1.5;
   word-break: break-word;
+  color: var(--text);
 }
 
+/* Add comment */
 .add-comment-box {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 textarea {
   width: 100%;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
   resize: vertical;
   font-family: inherit;
+  font-size: 0.875rem;
+  background: var(--bg-input);
+  color: var(--text);
   box-sizing: border-box;
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  min-height: 70px;
+}
+
+textarea::placeholder {
+  color: var(--text-muted);
 }
 
 textarea:focus {
   outline: none;
-  border-color: #2196F3;
-}
-
-body.night-mode-body textarea {
-  background: #333;
-  color: #fff;
-  border-color: #555;
-}
-
-body.night-mode-body textarea:focus {
-  border-color: #64b5f6;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .submit-btn {
   align-self: flex-end;
-  background: #2196F3;
-  color: white;
+  background: var(--accent);
+  color: #fff;
   border: none;
   padding: 8px 18px;
-  border-radius: 4px;
+  border-radius: var(--r-md);
   cursor: pointer;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  transition: background-color 0.2s;
+  gap: 7px;
+  transition: background var(--t) var(--ease);
 }
 
 .submit-btn:hover:not(:disabled) {
-  background: #1976D2;
+  background: var(--accent-hover);
 }
 
 .submit-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
-  background: #ccc;
-}
-
-body.night-mode-body .submit-btn:disabled {
-  background: #555;
-  color: #888;
 }
 
 .login-prompt {
   text-align: center;
   font-style: italic;
-  color: #666;
-  font-size: 0.9rem;
-  margin: 10px 0 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  margin: 0;
+  padding: 6px 0;
 }
 
 .no-comments {
   text-align: center;
-  color: #888;
-  padding: 1rem 0;
+  color: var(--text-muted);
+  padding: 1.25rem 0;
+  font-size: 0.875rem;
   font-style: italic;
+}
+
+.loading-state, .error-msg {
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.error-msg {
+  color: var(--danger);
+}
+
+.like-count {
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 </style>
