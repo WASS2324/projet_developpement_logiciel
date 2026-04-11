@@ -2,7 +2,11 @@
 
 Application **full-stack** de galerie d'images avec authentification, interactions sociales, recherche par similarité et pipeline CI/CD.
 
-![Interface de l'application](Doc/interace_site.png)
+### Aperçu de l'application
+
+![Galerie d'Images](Doc/interace_site.webp)
+![Studio de Peinture](Doc/paint_page.webp)
+![Page de Profil](Doc/profile_page.webp)
 
 ---
 
