@@ -19,9 +19,15 @@ build_job:
     paths: 
       - backend/target/
       - "*/target"
+  tags:
+      - Docker
+      - Quirrel
 
 test_job:
   stage: test
   script:
     - find . -name "*.class" -exec touch {} \+
     - mvn -f backend/pom.xml $MAVEN_CLI_OPTS test
+  tags:
+      - Docker
+      - Quirrel
