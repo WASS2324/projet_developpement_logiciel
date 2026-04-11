@@ -131,15 +131,16 @@ Un audit de sécurité OWASP Top 10 a été réalisé sur l'ensemble de l'applic
 
 ---
 
-## Installation locale
+### 1. Installation Automatisée (Recommandé)
 
-### 1. Base de données
+Vous pouvez configurer l'ensemble de l'environnement (base de données local, .env, dépendances frontend) avec le script fourni :
 
 ```bash
-# Créer la base et l'utilisateur PostgreSQL
-sudo -u postgres psql -c "CREATE ROLE <user> LOGIN PASSWORD '<password>';"
-sudo -u postgres psql -c "CREATE DATABASE <dbname> OWNER <user>;"
+chmod +x setup_env.sh
+./setup_env.sh
 ```
+
+### 2. Installation manuelle
 
 ### 2. Variables d'environnement
 
