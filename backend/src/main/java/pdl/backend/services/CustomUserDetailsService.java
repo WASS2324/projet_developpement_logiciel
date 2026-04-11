@@ -10,12 +10,22 @@ import pdl.backend.repositories.UserRepository;
 
 import java.util.ArrayList;
 
+/**
+ * Custom service for loading user details during Spring Security authentication.
+ */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
     @Autowired
     private UserRepository userRepository;
 
+    /**
+     * Loads a user by username for Spring Security authentication.
+     *
+     * @param username The username to look up
+     * @return The {@link UserDetails} required by Spring Security
+     * @throws UsernameNotFoundException If the user is not found in the database
+     */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsername(username)

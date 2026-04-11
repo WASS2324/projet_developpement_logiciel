@@ -1,0 +1,26 @@
+{
+  "nav": {
+    "home": "Explore",
+    "paint": "Create",
+    "profile": "Workspace",
+    "login": "Sign In",
+    "logout": "Sign Out"
+  },
+  "gallery": {
+    "title": "All Artworks",
+    "mine": "My Publications",
+    "favorites": "Favorites",
+    "search_placeholder": "Find a gem...",
+    "empty": "Total void. No image here.",
+    "delete": "Destroy",
+    "download": "Save",
+    "comments": "Discussions"
+  },
+  "auth": {
+    "welcome": "Welcome back",
+    "join": "Join the journey",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Enter"
+  }
+}

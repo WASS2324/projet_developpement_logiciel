@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.Authentication;
+import lombok.extern.slf4j.Slf4j;
 import pdl.backend.entities.User;
 import pdl.backend.repositories.UserRepository;
 import java.util.Optional;
@@ -28,7 +29,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Main REST controller handling CRUD operations and processing on images.
+ */
 @RestController
+@Slf4j
 public class ImageController {
 
   @Autowired
@@ -43,13 +48,16 @@ public class ImageController {
     this.userRepository = userRepository;
   }
 
-/**
-   * Renvoie le binaire d'une image.
+  /**
+   * Returns the binary data of an image.
+   * <p>
+   * The path variable uses a regex so only numeric IDs are accepted.
    *
-   * @param id Identifiant de l'image
-   * @return ResponseEntity contenant le flux binaire (image/jpeg ou image/png) ou 404 si l'image n'existe pas
+   * @param id Image identifier
+   * @return ResponseEntity containing the binary stream (image/jpeg or image/png),
+   *         or 404 if the image does not exist
    */
-  @RequestMapping(value = "/images/{id}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
+  @RequestMapping(value = "/images/{id:[0-9]+}", method = RequestMethod.GET, produces = { MediaType.IMAGE_JPEG_VALUE,
       MediaType.IMAGE_PNG_VALUE })
   public ResponseEntity<?> getImage(@PathVariable long id) {
     return imageDao.retrieve(id)
@@ -61,24 +69,27 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
-   * Supprime une image (BDD + fichier disque).
+  /**
+   * Deletes an image (database + disk file).
    *
-   * @param id Identifiant de l'image à supprimer
-   * @return 204 si supprimé, 404 si non trouvé
+   * @param id             Image identifier to delete
+   * @param authentication Current authentication context
+   * @return 204 if deleted, 404 if not found, 403 if the user does not own the image
    */
   @RequestMapping(value = "/images/{id}", method = RequestMethod.DELETE)
   public ResponseEntity<?> deleteImage(@PathVariable long id, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-    
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
     Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-    if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     User user = userOpt.get();
 
     return imageDao.retrieve(id)
         .map(image -> {
-          if (image.getUserId() != null && !image.getUserId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not the owner of this image");
+          if (image.getUserId() == null || !image.getUserId().equals(user.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
           }
           imageDao.delete(image);
           return ResponseEntity.noContent().build();
@@ -86,17 +97,20 @@ public class ImageController {
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
-   * Upload d'une image (JPEG/PNG) via un formulaire multipart.
+  /**
+   * Uploads an image (JPEG/PNG) via a multipart form.
    *
-   * @param file Fichier envoyé par le client
-   * @param redirectAttributes non utilisé (nécessaire pour Spring Multipart)
-   * @return 201 si créé, 415 si type non supporté, 500 en cas d'erreur interne
+   * @param file               File sent by the client
+   * @param redirectAttributes Unused (required by Spring Multipart)
+   * @param authentication     Current authentication context
+   * @return 201 if created, 415 if media type is unsupported, 500 on internal error
    */
   @RequestMapping(value = "/images", method = RequestMethod.POST)
   public ResponseEntity<?> addImage(@RequestParam MultipartFile file,
       RedirectAttributes redirectAttributes, Authentication authentication) {
-    if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
 
     if (!MediaType.IMAGE_JPEG_VALUE.equals(file.getContentType())
         && !MediaType.IMAGE_PNG_VALUE.equals(file.getContentType())) {
@@ -105,25 +119,41 @@ public class ImageController {
 
     try {
       Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
-      if (!userOpt.isPresent()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+      if (!userOpt.isPresent())
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
       User user = userOpt.get();
 
-      Image img = new Image(file.getOriginalFilename(), file.getBytes());
+      // Extract the original filename
+      String originalName = file.getOriginalFilename();
+      if (originalName == null || originalName.isBlank()) {
+        return ResponseEntity.badRequest().body("Invalid filename");
+      }
+      // Strip any path component, keep only the final filename
+      String safeName = java.nio.file.Paths.get(originalName).getFileName().toString();
+
+      // Binary validation via magic bytes
+      if (!imageDao.isValidImageBytes(file.getBytes())) {
+        log.warn("Upload attempt with invalid file by {}", user.getUsername());
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body("Invalid file signature (magic bytes check failed)");
+      }
+
+      Image img = new Image(safeName, file.getBytes());
       img.setUserId(user.getId());
-      
-      System.out.println("Uploaded image data length: " + img.getData().length + " for user: " + user.getUsername());
+
+      log.info("Uploading image {} ({} bytes) by {}", safeName, img.getData().length, user.getUsername());
       imageDao.create(img);
       return ResponseEntity.status(HttpStatus.CREATED).build();
     } catch (Exception e) {
-      e.printStackTrace();
+      log.error("Error during image upload", e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
 
-/**
-   * Renvoie la liste des images avec leurs mots-clés.
+  /**
+   * Returns the list of all images with their keywords.
    *
-   * @return Liste JSON {id, name, keywords[]}
+   * @return JSON list of {id, name, keywords[]}
    */
   @RequestMapping(value = "/images", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
@@ -134,6 +164,7 @@ public class ImageController {
       com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
       obj.put("id", img.getId());
       obj.put("name", img.getName());
+      obj.put("userId", img.getUserId());
 
       ArrayNode keywordsNode = mapper.createArrayNode();
       img.getKeywords().forEach(keywordsNode::add);
@@ -143,11 +174,83 @@ public class ImageController {
     return nodes;
   }
 
-/**
-   * Retourne des métadonnées (dimensions, mots-clés, etc.) pour une image.
+  /**
+   * Returns the list of images belonging to the authenticated user.
+   * <p>
+   * Returns 401 UNAUTHORIZED if the user is not authenticated.
+   * Returns 200 OK with a JSON array of the user's images.
    *
-   * @param id Identifiant de l'image
-   * @return JSON décrivant l'image ou 404 si non trouvé
+   * @param authentication Current authentication context
+   * @return JSON list of {id, name, keywords[]}
+   */
+  @RequestMapping(value = "/images/mine", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> getUserImages(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    User user = userOpt.get();
+
+    ArrayNode nodes = mapper.createArrayNode();
+    imageDao.retrieveAll().stream()
+        .filter(img -> img.getUserId() != null && img.getUserId().equals(user.getId()))
+        .forEach(img -> {
+          com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+          obj.put("id", img.getId());
+          obj.put("name", img.getName());
+          obj.put("userId", img.getUserId());
+
+          ArrayNode keywordsNode = mapper.createArrayNode();
+          img.getKeywords().forEach(keywordsNode::add);
+          obj.set("keywords", keywordsNode);
+        });
+
+    return ResponseEntity.ok(nodes);
+  }
+
+  /**
+   * Returns the list of images liked by the authenticated user.
+   *
+   * @param authentication Current authentication context
+   * @return JSON list of {id, name, keywords[]}
+   */
+  @RequestMapping(value = "/images/favorites", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  @ResponseBody
+  public ResponseEntity<?> getLikedImages(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent()) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    User user = userOpt.get();
+
+    ArrayNode nodes = mapper.createArrayNode();
+    imageDao.getLikedImages(user.getId()).forEach(img -> {
+      com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+      obj.put("id", img.getId());
+      obj.put("name", img.getName());
+
+      ArrayNode keywordsNode = mapper.createArrayNode();
+      img.getKeywords().forEach(keywordsNode::add);
+      obj.set("keywords", keywordsNode);
+    });
+
+    return ResponseEntity.ok(nodes);
+  }
+
+  /**
+   * Returns metadata (dimensions, keywords, etc.) for a given image.
+   *
+   * @param id Image identifier
+   * @return JSON describing the image, or 404 if not found
    */
   @RequestMapping(value = "/images/{id}/metadata", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getImageMetadata(@PathVariable long id) {
@@ -171,32 +274,64 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
-   * Ajoute un mot-clé à une image existante.
+  /**
+   * Adds a keyword to an existing image.
    *
-   * @param id Identifiant de l'image
-   * @param tag Mot-clé à ajouter
-   * @return 204 si le mot-clé a été ajouté, 404 si l'image n'existe pas
+   * @param id             Image identifier
+   * @param tag            Keyword to add
+   * @param authentication Current authentication context
+   * @return 204 if the keyword was added, 404 if the image does not exist,
+   *         403 if the user does not own the image
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.PUT)
-  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
-    if (!imageDao.retrieve(id).isPresent()) {
+  public ResponseEntity<?> addKeyword(@PathVariable long id, @RequestParam("tag") String tag,
+      Authentication authentication) {
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    User user = userOpt.get();
+
+    Optional<Image> imgOpt = imageDao.retrieve(id);
+    if (!imgOpt.isPresent()) {
       return ResponseEntity.notFound().build();
     }
+    Image img = imgOpt.get();
+
+    if (img.getUserId() == null || !img.getUserId().equals(user.getId())) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
     imageDao.addKeyword(id, tag);
     return ResponseEntity.noContent().build();
   }
 
-/**
-   * Supprime un mot-clé associé à une image.
+  /**
+   * Removes a keyword associated with an image.
    *
-   * @param id Identifiant de l'image
-   * @param tag Mot-clé à supprimer
-   * @return 204 si supprimé, 400 si le mot-clé n'existe pas, 404 si l'image n'existe pas
+   * @param id             Image identifier
+   * @param tag            Keyword to remove
+   * @param authentication Current authentication context
+   * @return 204 if removed, 400 if the keyword does not exist, 404 if the image does not exist,
+   *         403 if the user does not own the image
    */
   @RequestMapping(value = "/images/{id}/keywords", method = RequestMethod.DELETE)
-  public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag) {
+  public ResponseEntity<?> removeKeyword(@PathVariable long id, @RequestParam("tag") String tag,
+      Authentication authentication) {
+    if (authentication == null)
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+    Optional<User> userOpt = userRepository.findByUsername(authentication.getName());
+    if (!userOpt.isPresent())
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    User user = userOpt.get();
+
     return imageDao.retrieve(id).map(img -> {
+      if (img.getUserId() == null || !img.getUserId().equals(user.getId())) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+      }
       if (!img.getKeywords().contains(tag)) {
         return ResponseEntity.badRequest().build();
       }
@@ -205,10 +340,10 @@ public class ImageController {
     }).orElseGet(() -> ResponseEntity.notFound().build());
   }
 
-/**
-   * Renvoie tous les mots-clés enregistrés en base (sans doublons).
+  /**
+   * Returns all distinct keywords stored in the database.
    *
-   * @return liste de mots-clés
+   * @return list of keywords
    */
   @RequestMapping(value = "/images/keywords", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   @ResponseBody
@@ -216,15 +351,15 @@ public class ImageController {
     return imageDao.getAllKeywords();
   }
 
-/**
-   * Recherche d'images (par ID, nom et mot-clé) selon les options fournies.
+  /**
+   * Searches images by ID, name, and/or keyword according to the provided options.
    *
-   * @param body Map contenant :
-   *             - query : chaîne de recherche
-   *             - searchId : bool (recherche par ID)
-   *             - searchName : bool (recherche par nom)
-   *             - searchKeyword : bool (recherche par mot-clé)
-   * @return Liste d'IDs d'images correspondant aux critères
+   * @param body Map containing:
+   *             - query: search string
+   *             - searchId: boolean (search by ID)
+   *             - searchName: boolean (search by name)
+   *             - searchKeyword: boolean (search by keyword)
+   * @return List of image IDs matching the criteria
    */
   @RequestMapping(value = "/images/search", method = RequestMethod.POST, consumes = "application/json", produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> searchImages(@RequestBody Map<String, Object> body) {
@@ -233,29 +368,31 @@ public class ImageController {
     boolean searchName = Boolean.TRUE.equals(body.get("searchName"));
     boolean searchKeyword = Boolean.TRUE.equals(body.get("searchKeyword"));
 
-    // Si la requête est vide, on renvoie toutes les images
+    // If the query is empty, return all images
     if (query.isEmpty()) {
       ArrayNode nodes = mapper.createArrayNode();
       imageDao.retrieveAll().forEach(img -> nodes.add(img.getId()));
       return ResponseEntity.ok(nodes);
     }
 
-    // On cherche dans les images selon les critères cochés
+    // Filter images according to the selected criteria
     List<Image> allImages = imageDao.retrieveAll();
     List<Long> matchedIds = allImages.stream().filter(img -> {
-      // Recherche par ID
+      // Search by ID
       if (searchId) {
         try {
           long queryId = Long.parseLong(query);
-          if (img.getId() == queryId) return true;
-        } catch (NumberFormatException ignored) {}
+          if (img.getId() == queryId)
+            return true;
+        } catch (NumberFormatException ignored) {
+        }
       }
-      // Recherche par nom
+      // Search by name
       if (searchName && img.getName() != null &&
           img.getName().toLowerCase().contains(query.toLowerCase())) {
         return true;
       }
-      // Recherche par mot-clé
+      // Search by keyword
       if (searchKeyword && img.getKeywords() != null) {
         return img.getKeywords().stream()
             .anyMatch(kw -> kw.toLowerCase().contains(query.toLowerCase()));
@@ -268,45 +405,97 @@ public class ImageController {
     return ResponseEntity.ok(nodes);
   }
 
-/**
-   * Renvoie les images les plus similaires à une image donnée,
-   * en utilisant les vecteurs de caractéristiques stockés dans PostgreSQL (pgvector).
+  /**
+   * Returns the images most similar to a given image, using feature vectors
+   * stored in PostgreSQL via pgvector.
    *
-   * @param id Identifiant de l'image de référence
-   * @param number Nombre maximum de résultats renvoyés
-   * @param descriptor Type de vecteur utilisé (rgb, hsv, gradient)
-   * @return Liste JSON d'objets {id, score} triés par similarité (score + faible = plus proche)
+   * @param id         Reference image identifier
+   * @param number     Maximum number of results to return
+   * @param descriptor Descriptor type to use (rgb, hsv, gradient, ai)
+   * @return JSON list of {id, score} sorted by similarity (lower score = closer)
    */
   @RequestMapping(value = "/images/{id}/similar", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
   public ResponseEntity<?> getSimilarImages(
-          @PathVariable long id,
-          @RequestParam(name = "number", defaultValue = "5") int number,
-          @RequestParam(name = "descriptor") String descriptor) {
+      @PathVariable long id,
+      @RequestParam(name = "number", defaultValue = "5") int number,
+      @RequestParam(name = "descriptor") String descriptor) {
 
     if (!imageDao.retrieve(id).isPresent()) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
     String descLower = descriptor.toLowerCase();
-    if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient")) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    if (!descLower.equals("rgb") && !descLower.equals("hsv") && !descLower.equals("gradient") && !descLower.equals("ai")) {
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
     }
 
     try {
-        java.util.List<java.util.Map<String, Object>> similarImages = imageDao.getSimilarImages(id, number, descriptor);
+      java.util.List<java.util.Map<String, Object>> similarImages = imageDao.getSimilarImages(id, number, descriptor);
 
-        ArrayNode nodes = mapper.createArrayNode();
-        for (java.util.Map<String, Object> row : similarImages) {
-            com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
-            obj.put("id", ((Number) row.get("id")).longValue());
-            obj.put("score", ((Number) row.get("distance")).doubleValue());
-        }
+      ArrayNode nodes = mapper.createArrayNode();
+      for (java.util.Map<String, Object> row : similarImages) {
+        com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+        obj.put("id", ((Number) row.get("id")).longValue());
+        obj.put("score", ((Number) row.get("distance")).doubleValue());
+      }
 
-        return ResponseEntity.ok(nodes);
+      return ResponseEntity.ok(nodes);
 
     } catch (Exception e) {
-        e.printStackTrace();
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      log.error("Error during similar image search", e);
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
+  /**
+   * Returns the images most similar to a specific region (ROI) of a reference image,
+   * using the stored feature vectors.
+   *
+   * @param id         Reference image identifier
+   * @param x          X coordinate of the top-left corner of the region of interest
+   * @param y          Y coordinate of the top-left corner of the region of interest
+   * @param w          Width of the region of interest
+   * @param h          Height of the region of interest
+   * @param number     Maximum number of results to return
+   * @param descriptor Descriptor type to use (rgb, hsv, gradient, ai)
+   * @return JSON list of {id, score} sorted by similarity, or 400 BAD REQUEST on error
+   */
+  @RequestMapping(value = "/images/{id}/similar-roi", method = RequestMethod.GET, produces = "application/json; charset=UTF-8")
+  public ResponseEntity<?> getSimilarImagesROI(
+      @PathVariable long id,
+      @RequestParam int x,
+      @RequestParam int y,
+      @RequestParam int w,
+      @RequestParam int h,
+      @RequestParam(name = "number", defaultValue = "5") int number,
+      @RequestParam(name = "descriptor") String descriptor) {
+
+    // 1. Verify that the source image exists
+    Optional<Image> imgOpt = imageDao.retrieve(id);
+    if (!imgOpt.isPresent())
+      return ResponseEntity.notFound().build();
+
+    try {
+      // 2. Compute the feature vector for the selected region (ROI) only
+      float[] roiVector = BoofCVEvaluator.getHistogramROI(imgOpt.get().getData(), x, y, w, h, descriptor);
+
+      if (roiVector.length == 0)
+        return ResponseEntity.badRequest().body("Error during crop or invalid descriptor");
+
+      // 3. Ask the DAO to find images closest to this vector
+      List<Map<String, Object>> similarImages = imageDao.getSimilarImagesByVector(roiVector, number, descriptor);
+
+      ArrayNode nodes = mapper.createArrayNode();
+      for (Map<String, Object> row : similarImages) {
+        com.fasterxml.jackson.databind.node.ObjectNode obj = nodes.addObject();
+        obj.put("id", ((Number) row.get("id")).longValue());
+        obj.put("score", ((Number) row.get("distance")).doubleValue());
+      }
+      return ResponseEntity.ok(nodes);
+
+    } catch (Exception e) {
+      log.error("Error during ROI similar image search", e);
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
   }
 

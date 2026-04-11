@@ -4,53 +4,53 @@ import java.util.Optional;
 import java.util.List;
 
 /**
- * Interface générique de Data Access Object (DAO).
+ * Generic Data Access Object (DAO) interface.
  *
- * @param <T> Type d'entité géré par le DAO
+ * @param <T> Entity type managed by this DAO
  */
 public interface Dao<T> {
-  
+
   /**
-   * Crée ou persiste une entité.
+   * Creates or persists an entity.
    *
-   * @param t Entité à créer
+   * @param t Entity to create
    */
   void create(final T t);
 
   /**
-   * Recherche une entité par son identifiant.
+   * Finds an entity by its identifier.
    *
-   * @param id Identifiant de l'entité
-   * @return Optional contenant l'entité si elle existe
+   * @param id Entity identifier
+   * @return Optional containing the entity if it exists
    */
   Optional<T> retrieve(final long id);
 
   /**
-   * Récupère toutes les entités.
+   * Returns all entities.
    *
-   * @return Liste de toutes les entités
+   * @return List of all entities
    */
   List<T> retrieveAll();
 
   /**
-   * Met à jour une entité (méthode générique non utilisée dans ce projet).
+   * Updates an entity (generic method, unused in this project).
    *
-   * @param t Entité à mettre à jour
-   * @param params Paramètres de mise à jour
+   * @param t      Entity to update
+   * @param params Update parameters
    */
   void update(final T t, final String[] params);
 
   /**
-   * Supprime une entité.
+   * Deletes an entity.
    *
-   * @param t Entité à supprimer
+   * @param t Entity to delete
    */
   void delete(final T t);
 
   /**
-   * Méthode appelée après l'initialisation du bean (Spring).
+   * Called after Spring bean initialization.
    *
-   * @throws Exception en cas d'erreur d'initialisation
+   * @throws Exception if initialization fails
    */
   void afterPropertiesSet() throws Exception ;
   }

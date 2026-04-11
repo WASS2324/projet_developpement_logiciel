@@ -1,0 +1,866 @@
+\documentclass[12pt,a4paper]{article}
+
+% ============================================================
+% PACKAGES
+% ============================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{mdframed}
+\usepackage{lmodern}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\usepackage{fontawesome5}
+
+% ============================================================
+% MISE EN PAGE
+% ============================================================
+\geometry{top=2.5cm, bottom=2.5cm, left=2.8cm, right=2.8cm}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Cahier des Besoins — L2G}
+\lhead{\leftmark}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ============================================================
+% COULEURS
+% ============================================================
+\definecolor{primary}{RGB}{37,99,235}
+\definecolor{primarylight}{RGB}{219,234,254}
+\definecolor{secondary}{RGB}{99,102,241}
+\definecolor{success}{RGB}{21,128,61}
+\definecolor{successlight}{RGB}{220,252,231}
+\definecolor{warning}{RGB}{202,138,4}
+\definecolor{warninglight}{RGB}{254,249,195}
+\definecolor{danger}{RGB}{185,28,28}
+\definecolor{dangerlight}{RGB}{254,226,226}
+\definecolor{gray}{RGB}{107,114,128}
+\definecolor{graylight}{RGB}{243,244,246}
+\definecolor{dark}{RGB}{17,24,39}
+
+% ============================================================
+% STYLES ENCADRÉS
+% ============================================================
+\tcbuselibrary{skins, breakable}
+
+\newtcolorbox{infobox}[1][]{
+  enhanced,
+  colback=primarylight,
+  colframe=primary,
+  fonttitle=\bfseries,
+  title=#1,
+  breakable
+}
+
+\newtcolorbox{successbox}[1][]{
+  enhanced,
+  colback=successlight,
+  colframe=success,
+  fonttitle=\bfseries,
+  title=#1,
+  breakable
+}
+
+\newtcolorbox{warningbox}[1][]{
+  enhanced,
+  colback=warninglight,
+  colframe=warning,
+  fonttitle=\bfseries,
+  title=#1,
+  breakable
+}
+
+\newtcolorbox{reqbox}[2][]{
+  enhanced,
+  colback=graylight,
+  colframe=gray,
+  fonttitle=\bfseries\small,
+  title={\texttt{#2}},
+  #1,
+  breakable
+}
+
+% ============================================================
+% NUMÉROTATION DES EXIGENCES
+% ============================================================
+\newcounter{reqcounter}
+\newcommand{\req}[1]{\stepcounter{reqcounter}\textbf{EX-\thesection.\arabic{reqcounter}} — #1}
+
+% ============================================================
+% STYLE DES SECTIONS
+% ============================================================
+\titleformat{\section}{\large\bfseries\color{primary}}{}{0em}{\thesection\quad}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{dark}}{}{0em}{\thesubsection\quad}
+
+% ============================================================
+% MÉTADONNÉES PDF
+% ============================================================
+\hypersetup{
+  pdftitle={Cahier des Besoins — L2G},
+  pdfauthor={Équipe L2G},
+  colorlinks=true,
+  linkcolor=primary,
+  urlcolor=primary
+}
+
+% ============================================================
+% DOCUMENT
+% ============================================================
+\begin{document}
+
+% ============================================================
+% PAGE DE GARDE
+% ============================================================
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+
+  {\Huge\bfseries\color{primary} L2G}\\[0.4cm]
+  {\Large\color{gray} Galerie d'Images Intelligente}\\[2cm]
+
+  \begin{tcolorbox}[
+    enhanced,
+    colback=primarylight,
+    colframe=primary,
+    width=0.85\textwidth,
+    center,
+    halign=center
+  ]
+    {\LARGE\bfseries Cahier des Besoins}\\[0.3cm]
+    {\large Spécification fonctionnelle et technique}
+  \end{tcolorbox}
+
+  \vspace{2cm}
+
+  \begin{tabular}{ll}
+    \textbf{Projet}    & L2G — Galerie d'Images \\[0.3cm]
+    \textbf{Version}   & 1.0 \\[0.3cm]
+    \textbf{Date}      & Avril 2026 \\[0.3cm]
+    \textbf{Équipe}    & Projet de Développement Logiciel \\[0.3cm]
+    \textbf{Statut}    & \textcolor{success}{\textbf{Réalisé}} \\
+  \end{tabular}
+
+  \vfill
+
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Version} & \textbf{Date} & \textbf{Modifications} \\
+    \hline
+    0.1 & Décembre 2025 & Rédaction initiale \\
+    0.5 & Janvier 2026  & Ajout sécurité, similarité \\
+    1.0 & Avril 2026    & Version finale — projet livré \\
+    \hline
+  \end{tabular}
+
+  \vspace{1cm}
+  {\small\color{gray} Document confidentiel — Usage interne}
+\end{titlepage}
+
+% ============================================================
+% TABLE DES MATIÈRES
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% 1. INTRODUCTION
+% ============================================================
+\section{Introduction}
+
+\subsection{Contexte du projet}
+
+Le projet \textbf{L2G} (\textit{L2G — Galerie d'Images}) est né d'un besoin de disposer d'une
+application web complète de gestion et d'exploration d'images, combinant les fonctionnalités
+classiques d'une galerie en ligne avec des capacités avancées de \textbf{recherche par similarité
+visuelle} basées sur l'intelligence artificielle et les descripteurs d'image.
+
+Ce projet s'inscrit dans le cadre d'un \textit{Projet de Développement Logiciel} et vise à mettre
+en pratique les bonnes pratiques de génie logiciel : architecture client-serveur, sécurité
+applicative, tests automatisés et intégration continue.
+
+\subsection{Objectifs}
+
+\begin{infobox}[Objectifs principaux]
+\begin{itemize}[leftmargin=1.5em]
+  \item Fournir une plateforme web de partage d'images accessible via navigateur
+  \item Permettre la gestion personnalisée des images (upload, suppression, mots-clés)
+  \item Offrir une recherche avancée basée sur la similarité visuelle (couleur, contour, IA)
+  \item Intégrer des fonctionnalités sociales (likes, commentaires)
+  \item Garantir la sécurité de l'application (audit OWASP Top 10)
+  \item Automatiser les tests et le déploiement via un pipeline CI/CD
+\end{itemize}
+\end{infobox}
+
+\subsection{Périmètre}
+
+Le présent cahier des besoins couvre l'intégralité de l'application L2G :
+
+\begin{itemize}
+  \item \textbf{Backend} : API REST Spring Boot (Java 21) exposant l'ensemble des services
+  \item \textbf{Frontend} : Interface utilisateur Vue.js 3 (TypeScript)
+  \item \textbf{Base de données} : PostgreSQL avec l'extension \texttt{pgvector}
+  \item \textbf{Infrastructure} : Pipeline CI/CD GitLab
+\end{itemize}
+
+\subsection{Glossaire}
+
+\begin{longtable}{>{\bfseries}p{3.5cm} p{10cm}}
+  \toprule
+  Terme & Définition \\
+  \midrule
+  \endhead
+  Galerie & Ensemble des images publiées sur la plateforme \\
+  Descripteur & Vecteur numérique représentant les caractéristiques visuelles d'une image \\
+  Similarité & Mesure de proximité entre deux images basée sur leurs descripteurs \\
+  pgvector & Extension PostgreSQL permettant le stockage et la recherche de vecteurs \\
+  ROI & \textit{Region of Interest} — zone rectangulaire d'une image \\
+  Session & Mécanisme d'authentification persistant côté serveur \\
+  CSRF & \textit{Cross-Site Request Forgery} — attaque d'exploitation de session \\
+  CORS & \textit{Cross-Origin Resource Sharing} — politique de partage entre origines \\
+  Rate limiting & Limitation du débit de requêtes pour prévenir les attaques \\
+  CI/CD & Intégration continue / Déploiement continu \\
+  \bottomrule
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% 2. ACTEURS ET UTILISATEURS
+% ============================================================
+\section{Acteurs et cas d'usage}
+
+\subsection{Identification des acteurs}
+
+\begin{longtable}{>{\bfseries}p{3.5cm} p{4cm} p{6cm}}
+  \toprule
+  Acteur & Type & Description \\
+  \midrule
+  \endhead
+  Visiteur & Utilisateur non connecté & Consulte la galerie, les images et les métadonnées. Peut effectuer des recherches. \\[0.3cm]
+  Utilisateur & Utilisateur connecté & Dispose d'un compte. Peut uploader, gérer ses images et interagir socialement. \\[0.3cm]
+  Propriétaire & Sous-rôle Utilisateur & Créateur d'une image. Dispose de droits supplémentaires sur ses propres images. \\[0.3cm]
+  Système & Acteur interne & Le backend (Spring Boot) réalise automatiquement l'indexation et les calculs de descripteurs. \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Cas d'usage principaux}
+
+\begin{center}
+\begin{tabular}{|c|l|c|c|c|}
+  \hline
+  \textbf{Réf.} & \textbf{Cas d'usage} & \textbf{Visiteur} & \textbf{Utilisateur} & \textbf{Propriétaire} \\
+  \hline
+  CU-01 & Consulter la galerie & \checkmark & \checkmark & \checkmark \\
+  CU-02 & Voir une image & \checkmark & \checkmark & \checkmark \\
+  CU-03 & Rechercher par nom/mot-clé & \checkmark & \checkmark & \checkmark \\
+  CU-04 & Trouver des images similaires & \checkmark & \checkmark & \checkmark \\
+  CU-05 & Créer un compte & \checkmark & — & — \\
+  CU-06 & Se connecter / déconnecter & \checkmark & \checkmark & \checkmark \\
+  CU-07 & Uploader une image & — & \checkmark & \checkmark \\
+  CU-08 & Supprimer une image & — & — & \checkmark \\
+  CU-09 & Gérer les mots-clés & — & — & \checkmark \\
+  CU-10 & Liker / retirer un like & — & \checkmark & \checkmark \\
+  CU-11 & Commenter une image & — & \checkmark & \checkmark \\
+  CU-12 & Consulter son profil & — & \checkmark & \checkmark \\
+  CU-13 & Voir ses favoris & — & \checkmark & \checkmark \\
+  \hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 3. BESOINS FONCTIONNELS
+% ============================================================
+\section{Besoins fonctionnels}
+
+\subsection{Gestion des images}
+
+\setcounter{reqcounter}{0}
+
+\begin{reqbox}{BF-01 — Consultation de la galerie}
+\req{} Le système doit exposer un endpoint permettant de lister toutes les images disponibles avec
+leurs identifiants, noms et mots-clés associés.\\[0.2cm]
+\req{} Le frontend doit afficher ces images sous forme de grille réactive, accessible sans
+authentification.\\[0.2cm]
+\req{} Le contenu binaire de chaque image (JPEG/PNG) doit être récupérable via son identifiant
+unique.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-02 — Upload d'image}
+\req{} Un utilisateur authentifié doit pouvoir uploader une image au format JPEG ou PNG via un
+formulaire multipart.\\[0.2cm]
+\req{} Le système doit valider les \textbf{magic bytes} du fichier avant toute écriture sur le
+disque afin de garantir que le contenu correspond au type déclaré.\\[0.2cm]
+\req{} À l'upload, le système doit automatiquement calculer et stocker l'ensemble des descripteurs
+visuels (RGB, HSV, gradient, AI/ResNet50) dans la base de données.\\[0.2cm]
+\req{} Les images sont persistées à la fois sur le système de fichiers (dossier \texttt{images/})
+et en base de données.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-03 — Suppression d'image}
+\req{} Seul le \textbf{propriétaire} d'une image (utilisateur l'ayant uploadée) peut la supprimer.\\[0.2cm]
+\req{} La suppression doit retirer l'image du disque, de la base de données, et du cache mémoire.\\[0.2cm]
+\req{} Toute tentative de suppression par un non-propriétaire doit retourner une erreur HTTP 403.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-04 — Gestion des mots-clés (tags)}
+\req{} Le propriétaire d'une image doit pouvoir ajouter un ou plusieurs mots-clés à son image.\\[0.2cm]
+\req{} Le propriétaire doit pouvoir supprimer un mot-clé existant.\\[0.2cm]
+\req{} Le système doit exposer un endpoint listant tous les mots-clés existants dans la galerie.\\[0.2cm]
+\req{} Toute tentative de modification des mots-clés par un non-propriétaire doit être rejetée (HTTP 403).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-05 — Métadonnées}
+\req{} Pour chaque image, le système doit exposer ses métadonnées : nom du fichier, dimensions
+(largeur $\times$ hauteur), liste des mots-clés et identifiant du propriétaire.
+\end{reqbox}
+
+\subsection{Recherche}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-06 — Recherche textuelle}
+\req{} Un visiteur doit pouvoir rechercher des images par \textbf{identifiant}, \textbf{nom} ou
+\textbf{mot-clé} via un unique endpoint de recherche.\\[0.2cm]
+\req{} La recherche doit retourner une liste d'images correspondantes avec leurs métadonnées.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-07 — Recherche par similarité visuelle}
+\req{} Le système doit permettre de trouver les images visuellement similaires à une image de
+référence.\\[0.2cm]
+\req{} Quatre modes de comparaison doivent être disponibles :
+\begin{itemize}
+  \item \texttt{rgb} — histogramme de couleurs RGB (512 dimensions)
+  \item \texttt{hsv} — histogramme teintes/saturation (64 dimensions)
+  \item \texttt{gradient} — histogramme de contours (18 dimensions)
+  \item \texttt{ai} — vecteur de caractéristiques ResNet50 (1000 dimensions, deep learning)
+\end{itemize}
+\req{} Les vecteurs de caractéristiques doivent être stockés dans PostgreSQL via l'extension
+\texttt{pgvector}. La distance utilisée est la \textbf{distance L2} (\texttt{<->}) pour les
+descripteurs RGB, HSV et gradient, et la \textbf{distance cosine} (\texttt{<=>}) pour le
+descripteur AI (ResNet50).\\[0.2cm]
+\req{} Les résultats doivent être triés par ordre croissant de distance (les plus similaires en premier).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-08 — Recherche par région d'intérêt (ROI)}
+\req{} Le système doit permettre de rechercher des images similaires à une \textbf{région
+rectangulaire} d'une image source, définie par ses coordonnées $(x, y, \text{largeur},
+\text{hauteur})$.\\[0.2cm]
+\req{} Le calcul de similarité sur la ROI doit utiliser les mêmes descripteurs que la recherche
+globale.
+\end{reqbox}
+
+\subsection{Authentification}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-09 — Inscription}
+\req{} Un visiteur doit pouvoir créer un compte en fournissant un identifiant unique et un mot
+de passe.\\[0.2cm]
+\req{} Le mot de passe doit être haché avant stockage (jamais en clair en base de données).\\[0.2cm]
+\req{} Le champ \texttt{passwordHash} ne doit jamais être exposé dans les réponses JSON
+(\texttt{@JsonIgnore}).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-10 — Connexion et session}
+\req{} L'authentification doit reposer sur un mécanisme de \textbf{session persistante} côté
+serveur (remplacement du HTTP Basic stateless).\\[0.2cm]
+\req{} La session doit être transmise via un cookie sécurisé.\\[0.2cm]
+\req{} Un utilisateur connecté doit pouvoir se déconnecter, invalidant immédiatement la session.
+\end{reqbox}
+
+\subsection{Fonctionnalités sociales}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-11 — Système de likes}
+\req{} Un utilisateur authentifié doit pouvoir liker une image.\\[0.2cm]
+\req{} Un utilisateur doit pouvoir retirer son like.\\[0.2cm]
+\req{} Le nombre total de likes d'une image doit être consultable sans authentification.\\[0.2cm]
+\req{} Le système doit permettre de savoir si l'utilisateur connecté a liké une image donnée.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-12 — Commentaires}
+\req{} Un utilisateur authentifié doit pouvoir ajouter un commentaire à une image.\\[0.2cm]
+\req{} Un commentaire ne doit pas dépasser \textbf{1000 caractères}.\\[0.2cm]
+\req{} Les commentaires vides doivent être rejetés.\\[0.2cm]
+\req{} Les commentaires d'une image doivent être consultables par tous (sans authentification).
+\end{reqbox}
+
+\subsection{Profil utilisateur}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-13 — Mes images}
+\req{} Un utilisateur authentifié doit pouvoir accéder à la liste de ses propres images uploadées.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BF-14 — Favoris}
+\req{} Un utilisateur authentifié doit pouvoir accéder à la liste des images qu'il a likées.
+\end{reqbox}
+
+\newpage
+
+% ============================================================
+% 4. BESOINS NON FONCTIONNELS
+% ============================================================
+\section{Besoins non fonctionnels}
+
+\subsection{Sécurité}
+
+\begin{warningbox}[Audit OWASP Top 10]
+Le projet doit respecter les recommandations de l'OWASP Top 10. Un audit complet a été réalisé
+et les vulnérabilités identifiées doivent être corrigées avant la livraison.
+\end{warningbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-01 — Protection contre le Path Traversal}
+\req{} Les noms de fichiers fournis par les utilisateurs doivent être assainis avec
+\texttt{getOriginalFilename()} suivi d'une validation pour empêcher toute traversée de répertoire.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-02 — Validation des fichiers uploadés}
+\req{} Avant toute écriture sur le disque, les \textbf{magic bytes} du fichier doivent être
+vérifiés pour s'assurer que le contenu correspond à une image JPEG ou PNG valide.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-03 — Protection IDOR}
+\req{} Toute opération sensible (modification/suppression d'image, gestion des mots-clés) doit
+vérifier que l'utilisateur connecté est bien le propriétaire de la ressource.\\[0.2cm]
+\req{} Les tentatives d'accès non autorisé doivent retourner HTTP 403 (Forbidden).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-04 — Protection CSRF}
+\req{} Le mécanisme CSRF doit être activé via \texttt{CookieCsrfTokenRepository} pour toutes les
+requêtes mutantes (POST, PUT, DELETE).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-05 — Rate Limiting}
+\req{} L'endpoint \texttt{/auth/login} doit être protégé par un rate limiter (Bucket4j) pour
+prévenir les attaques par force brute.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-06 — Configuration CORS}
+\req{} La politique CORS doit être restrictive : seules les origines autorisées (frontend
+\texttt{localhost:5173}) doivent être acceptées.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-07 — Headers de sécurité HTTP}
+\req{} Les headers de sécurité suivants doivent être présents dans les réponses HTTP :
+\textit{Content-Security-Policy}, \textit{X-Frame-Options} (deny),
+\textit{X-XSS-Protection} (mode block) et \textit{Strict-Transport-Security} (HSTS,
+includeSubDomains, 1 an).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-08 — Confidentialité des données}
+\req{} L'option \texttt{show-sql: false} doit être activée en production pour éviter toute fuite
+d'information dans les logs.\\[0.2cm]
+\req{} Le fichier \texttt{.env} contenant les secrets ne doit jamais être commité dans le dépôt.
+\end{reqbox}
+
+\subsection{Performance}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-09 — Cache mémoire}
+\req{} Le DAO doit maintenir un \textbf{cache mémoire} des images afin de réduire les accès
+disque lors des opérations fréquentes de lecture.\\[0.2cm]
+\req{} L'indexation des images présentes sur le disque doit être réalisée \textbf{au démarrage}
+de l'application.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-10 — Recherche vectorielle efficace}
+\req{} La recherche de similarité doit utiliser les capacités natives de \texttt{pgvector} pour
+tirer parti de l'indexation vectorielle et garantir des temps de réponse acceptables même sur
+une grande collection d'images.
+\end{reqbox}
+
+\subsection{Maintenabilité et qualité}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-11 — Couverture de tests}
+\req{} Le backend doit disposer d'une suite de tests automatisés couvrant :
+\begin{itemize}
+  \item Le démarrage du contexte Spring Boot
+  \item Les opérations CRUD sur les images
+  \item Les droits d'accès (owner / non-owner / non authentifié)
+  \item Les fonctionnalités sociales (likes, commentaires)
+  \item La validation des contraintes (commentaire vide, trop long, etc.)
+\end{itemize}
+\req{} Les tests doivent être exécutables via la commande \texttt{mvn test}.
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-12 — Pipeline CI/CD}
+\req{} Un pipeline GitLab CI doit être configuré pour s'exécuter automatiquement à chaque push.\\[0.2cm]
+\req{} Le pipeline doit comporter au moins deux étapes : \texttt{build} (compilation Maven) et
+\texttt{test} (exécution des tests unitaires).
+\end{reqbox}
+
+\setcounter{reqcounter}{0}
+\begin{reqbox}{BNF-13 — Mode sombre / Mode clair}
+\req{} L'interface utilisateur doit proposer un bouton de bascule permettant à l'utilisateur
+de choisir entre un \textbf{mode clair} et un \textbf{mode sombre}.\\[0.2cm]
+\req{} Le changement de thème doit s'appliquer instantanément à l'ensemble de l'interface
+sans rechargement de la page.
+\end{reqbox}
+
+\newpage
+
+% ============================================================
+% 5. ARCHITECTURE TECHNIQUE
+% ============================================================
+\section{Architecture technique}
+
+\subsection{Vue d'ensemble}
+
+L'application L2G suit une architecture \textbf{Client-Serveur} en trois couches distinctes :
+
+\begin{center}
+\begin{tabular}{|c|c|c|}
+  \hline
+  \textbf{Couche} & \textbf{Technologie} & \textbf{Rôle} \\
+  \hline
+  Frontend & Vue.js 3 + Vite + TypeScript & Interface utilisateur (SPA) \\
+  Backend & Java 21 + Spring Boot 3.5 & API REST, logique métier \\
+  Base de données & PostgreSQL + pgvector & Persistance, recherche vectorielle \\
+  \hline
+\end{tabular}
+\end{center}
+
+\vspace{0.5cm}
+
+La communication entre le frontend et le backend s'effectue exclusivement via des appels
+\textbf{REST/HTTP/JSON}. Le frontend est une \textit{Single Page Application} (SPA) qui communique
+avec le backend sur le port \texttt{8080}.
+
+\subsection{Backend — Spring Boot}
+
+\begin{longtable}{>{\ttfamily}p{5.5cm} p{8cm}}
+  \toprule
+  \normalfont\textbf{Composant} & \textbf{Responsabilité} \\
+  \midrule
+  \endhead
+  BackendApplication.java & Point d'entrée Spring Boot \\
+  Image.java & Modèle entité image (JPA) \\
+  ImageDao.java & Couche d'accès aux données : persistance BDD + disque, cache mémoire, indexation au démarrage \\
+  ImageController.java & Endpoints REST pour la gestion des images (CRUD, recherche, similarité) \\
+  controllers/AuthController.java & Inscription, connexion, déconnexion (gestion de session) \\
+  controllers/SocialController.java & Endpoints likes et commentaires \\
+  config/SecurityConfig.java & Configuration Spring Security (CORS, CSRF, sessions) \\
+  config/RateLimitFilter.java & Filtre de rate limiting sur \texttt{/auth/login} (Bucket4j) \\
+  BoofCVEvaluator.java & Calcul des descripteurs visuels RGB, HSV, gradient (BoofCV) \\
+  AIEvaluator.java & Calcul du descripteur deep learning ResNet50 (DJL) \\
+  ImageFeatures.java & Agrégation des vecteurs de caractéristiques \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Frontend — Vue.js 3}
+
+\begin{longtable}{>{\ttfamily}p{5cm} p{9cm}}
+  \toprule
+  \normalfont\textbf{Composant} & \textbf{Responsabilité} \\
+  \midrule
+  \endhead
+  pages/HomePage.vue & Page d'accueil, galerie principale \\
+  pages/ProfilePage.vue & Profil utilisateur (mes images, mes favoris) \\
+  pages/SignInUpPage.vue & Page de connexion et d'inscription \\
+  pages/PaintPage.vue & Interface de sélection de région d'intérêt (ROI) \\
+  router.ts & Routage SPA (Vue Router) \\
+  auth.ts & Gestion de l'état d'authentification \\
+  services/ & Couche d'appels API REST \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Base de données}
+
+La base de données PostgreSQL contient les entités suivantes :
+
+\begin{center}
+\begin{tabular}{|l|l|}
+  \hline
+  \textbf{Table} & \textbf{Contenu} \\
+  \hline
+  \texttt{image} & Métadonnées des images (id, nom, propriétaire, dimensions, mots-clés) \\
+  \texttt{image\_features} & Vecteurs de caractéristiques (rgb, hsv, gradient, ai) via pgvector \\
+  \texttt{user\_account} & Comptes utilisateurs (identifiant, hash du mot de passe) \\
+  \texttt{likes} & Relation utilisateur-image pour les likes \\
+  \texttt{comment} & Commentaires (texte, auteur, image, horodatage) \\
+  \hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 6. INTERFACES API
+% ============================================================
+\section{Interfaces API REST}
+
+\subsection{Endpoints Images}
+
+\begin{longtable}{>{\ttfamily\small}p{1.5cm} >{\ttfamily\small}p{5.5cm} p{5cm} >{\centering\arraybackslash}p{1.5cm}}
+  \toprule
+  \normalfont\textbf{Méthode} & \normalfont\textbf{URL} & \normalfont\textbf{Description} & \normalfont\textbf{Auth} \\
+  \midrule
+  \endhead
+  GET & /images & Liste toutes les images & Non \\
+  GET & /images/\{id\} & Binaire de l'image & Non \\
+  GET & /images/\{id\}/metadata & Métadonnées de l'image & Non \\
+  POST & /images & Upload d'une image & Oui \\
+  DELETE & /images/\{id\} & Suppression (owner) & Oui \\
+  PUT & /images/\{id\}/keywords?tag= & Ajouter un mot-clé (owner) & Oui \\
+  DELETE & /images/\{id\}/keywords?tag= & Supprimer un mot-clé (owner) & Oui \\
+  GET & /images/keywords & Tous les mots-clés & Non \\
+  POST & /images/search & Recherche par id/nom/mot-clé & Non \\
+  GET & /images/\{id\}/similar & Images similaires (rgb/hsv/gradient/ai) & Non \\
+  GET & /images/\{id\}/similar-roi & Similarité par région d'intérêt & Non \\
+  GET & /images/mine & Images de l'utilisateur connecté & Oui \\
+  GET & /images/favorites & Images likées par l'utilisateur & Oui \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Endpoints Authentification}
+
+\begin{longtable}{>{\ttfamily\small}p{1.5cm} >{\ttfamily\small}p{4cm} p{8cm}}
+  \toprule
+  \normalfont\textbf{Méthode} & \normalfont\textbf{URL} & \normalfont\textbf{Description} \\
+  \midrule
+  \endhead
+  POST & /auth/register & Création de compte (identifiant + mot de passe) \\
+  POST & /auth/login & Connexion — crée une session \\
+  POST & /auth/logout & Déconnexion — invalide la session \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Endpoints Social}
+
+\begin{longtable}{>{\ttfamily\small}p{1.5cm} >{\ttfamily\small}p{5cm} p{5.5cm} >{\centering\arraybackslash}p{1.5cm}}
+  \toprule
+  \normalfont\textbf{Méthode} & \normalfont\textbf{URL} & \normalfont\textbf{Description} & \normalfont\textbf{Auth} \\
+  \midrule
+  \endhead
+  POST & /images/\{id\}/like & Liker une image & Oui \\
+  DELETE & /images/\{id\}/like & Retirer son like & Oui \\
+  GET & /images/\{id\}/likes/count & Nombre de likes & Non \\
+  GET & /images/\{id\}/like/state & L'utilisateur a-t-il liké ? & Oui \\
+  POST & /images/\{id\}/comments & Ajouter un commentaire & Oui \\
+  GET & /images/\{id\}/comments & Lire les commentaires & Non \\
+  \bottomrule
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% 7. CONTRAINTES ET PRÉREQUIS
+% ============================================================
+\section{Contraintes et prérequis}
+
+\subsection{Contraintes techniques}
+
+\begin{longtable}{>{\bfseries}p{4cm} p{9.5cm}}
+  \toprule
+  Contrainte & Description \\
+  \midrule
+  \endhead
+  Formats d'image & Seuls les formats \textbf{JPEG} et \textbf{PNG} sont acceptés à l'upload \\
+  Taille de commentaire & Maximum \textbf{1000 caractères} par commentaire \\
+  Unicité des propriétaires & Une image ne peut avoir qu'un seul propriétaire (l'uploadeur) \\
+  Vecteurs pgvector & Les vecteurs de caractéristiques doivent avoir des dimensions fixes : RGB (512), HSV (64), gradient (18), AI (1000) \\
+  Secrets & Le fichier \texttt{.env} ne doit jamais être versionné \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Prérequis d'installation}
+
+\begin{longtable}{>{\bfseries}p{4cm} p{9.5cm}}
+  \toprule
+  Prérequis & Version minimale \\
+  \midrule
+  \endhead
+  Java & OpenJDK 21 \\
+  Maven & Inclus via \texttt{./mvnw} (wrapper) \\
+  Node.js & Toute version LTS récente + npm \\
+  PostgreSQL & Avec l'extension \texttt{pgvector} installée \\
+  GitLab CI & Runner disponible avec Maven et Java 21 \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Variables d'environnement}
+
+L'application backend nécessite la création d'un fichier \texttt{backend/.env} contenant :
+
+\begin{center}
+\begin{tabular}{|l|l|}
+  \hline
+  \textbf{Variable} & \textbf{Description} \\
+  \hline
+  \texttt{DATABASE\_NAME} & Nom de la base de données PostgreSQL \\
+  \texttt{DATABASE\_USER} & Utilisateur PostgreSQL \\
+  \texttt{DATABASE\_PASSWORD} & Mot de passe de l'utilisateur \\
+  \texttt{DATABASE\_PORT} & Port PostgreSQL (par défaut : 5432) \\
+  \texttt{HOST\_NAME} & Hôte PostgreSQL (par défaut : localhost) \\
+  \hline
+\end{tabular}
+\end{center}
+
+Un script d'installation automatisé (\texttt{setup\_env.sh}) est fourni pour configurer
+l'environnement local en une seule commande.
+
+\newpage
+
+% ============================================================
+% 8. TESTS
+% ============================================================
+\section{Plan de tests}
+
+\subsection{Tests unitaires et d'intégration}
+
+\begin{longtable}{>{\ttfamily}p{6cm} p{7.5cm}}
+  \toprule
+  \normalfont\textbf{Classe de test} & \textbf{Scénarios couverts} \\
+  \midrule
+  \endhead
+  BackendApplicationTests & Démarrage correct du contexte Spring Boot \\[0.3cm]
+  ImageControllerTests & Upload (succès, mauvais format), lecture (200/404), suppression (owner : 200, non-owner : 403, inexistant : 404), gestion mots-clés, protection CSRF \\[0.3cm]
+  ImageDaoTests & Initialisation du DAO, indexation des images valides au démarrage, rejet des fichiers invalides \\[0.3cm]
+  SocialControllerTests & Like / unlike (authentifié, non authentifié), commentaire (succès, vide, dépassement 1000 chars, exact 1000 chars) \\
+  \bottomrule
+\end{longtable}
+
+\begin{infobox}[Résultat]
+La suite de tests comporte \textbf{32 tests} exécutés via \texttt{mvn test}. Tous les tests
+doivent passer pour valider la non-régression lors d'un push sur le dépôt.
+\end{infobox}
+
+\subsection{Matrice de couverture des exigences}
+
+\begin{center}
+\begin{tabular}{|l|c|c|}
+  \hline
+  \textbf{Exigence} & \textbf{Testée automatiquement} & \textbf{Testée manuellement} \\
+  \hline
+  Upload image (BF-02) & \checkmark & \checkmark \\
+  Suppression image (BF-03) & \checkmark & \checkmark \\
+  Gestion mots-clés (BF-04) & \checkmark & \checkmark \\
+  Recherche (BF-06) & — & \checkmark \\
+  Similarité visuelle (BF-07) & — & \checkmark \\
+  Similarité ROI (BF-08) & — & \checkmark \\
+  Inscription/Connexion (BF-09/10) & \checkmark & \checkmark \\
+  Likes (BF-11) & \checkmark & \checkmark \\
+  Commentaires (BF-12) & \checkmark & \checkmark \\
+  Protection IDOR (BNF-03) & \checkmark & \checkmark \\
+  Validation magic bytes (BNF-02) & \checkmark & — \\
+  Rate limiting (BNF-05) & — & \checkmark \\
+  \hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+% ============================================================
+% 9. CI/CD
+% ============================================================
+\section{Intégration continue et déploiement}
+
+\subsection{Pipeline GitLab CI}
+
+Le fichier \texttt{.gitlab-ci.yml} définit un pipeline automatisé déclenché à chaque push sur
+le dépôt :
+
+\begin{center}
+\begin{tabular}{|c|l|l|}
+  \hline
+  \textbf{Étape} & \textbf{Nom} & \textbf{Commande} \\
+  \hline
+  1 & build & Compilation Maven (\texttt{mvn compile}) \\
+  2 & test & Exécution des tests (\texttt{mvn test}) — 32 tests \\
+  \hline
+\end{tabular}
+\end{center}
+
+\begin{successbox}[Objectif CI]
+Toute modification du code doit déclencher automatiquement la compilation et les tests, garantissant
+l'absence de régression avant toute fusion dans la branche principale.
+\end{successbox}
+
+\newpage
+
+% ============================================================
+% 10. RÉCAPITULATIF DES EXIGENCES
+% ============================================================
+\section{Récapitulatif des exigences}
+
+\begin{longtable}{>{\bfseries}p{2.5cm} p{7cm} >{\centering\arraybackslash}p{2cm} >{\centering\arraybackslash}p{2cm}}
+  \toprule
+  \textbf{Référence} & \textbf{Intitulé} & \textbf{Priorité} & \textbf{Statut} \\
+  \midrule
+  \endhead
+  BF-01 & Consultation de la galerie & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-02 & Upload d'image & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-03 & Suppression d'image & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-04 & Gestion des mots-clés & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-05 & Métadonnées & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-06 & Recherche textuelle & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-07 & Similarité visuelle & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-08 & Similarité ROI & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-09 & Inscription & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-10 & Connexion / Session & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-11 & Système de likes & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-12 & Commentaires & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-13 & Mes images & Basse & \textcolor{success}{\textbf{Réalisé}} \\
+  BF-14 & Favoris & Basse & \textcolor{success}{\textbf{Réalisé}} \\
+  \midrule
+  BNF-01 & Protection Path Traversal & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-02 & Validation magic bytes & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-03 & Protection IDOR & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-04 & Protection CSRF & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-05 & Rate Limiting & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-06 & Configuration CORS & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-07 & Headers sécurité HTTP & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-08 & Confidentialité données & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-09 & Cache mémoire & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-10 & Recherche vectorielle & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-11 & Couverture de tests & Haute & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-12 & Pipeline CI/CD & Moyenne & \textcolor{success}{\textbf{Réalisé}} \\
+  BNF-13 & Mode sombre / Mode clair & Basse & \textcolor{success}{\textbf{Réalisé}} \\
+  \bottomrule
+  \multicolumn{2}{l}{\textbf{Total}} & \textbf{27} & \textbf{27 / 27} \\
+  \bottomrule
+\end{longtable}
+
+\vspace{1cm}
+
+\begin{successbox}[Bilan du projet]
+L'ensemble des \textbf{27 exigences} identifiées dans ce cahier des besoins ont été
+\textbf{intégralement réalisées}. Le projet L2G est fonctionnel, sécurisé, testé et livré
+avec un pipeline CI/CD opérationnel.
+\end{successbox}
+
+\end{document}

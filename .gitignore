@@ -38,3 +38,18 @@ frontend/yarn-error.log*
 # Fichiers d'environnement local (si besoin)
 frontend/.env.local
 frontend/.env.*.local
+backend/.env
+
+# Rapports LaTeX (documents locaux, non versionnés)
+rapport_securite.tex
+rapport_securite.pdf
+rapport_securite.aux
+rapport_securite.log
+rapport_securite.toc
+rapport_securite.out
+rapport_backend.tex
+rapport_backend.pdf
+rapport_backend.aux
+rapport_backend.log
+rapport_backend.toc
+rapport_backend.out
