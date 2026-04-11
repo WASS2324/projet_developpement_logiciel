@@ -472,7 +472,7 @@ public class ImageDao implements Dao<Image> , InitializingBean {
         }
 
         // L'opérateur <-> de pgvector calcule la distance mathématique la plus courte
-        String sql = "SELECT id, " + column + " <-> (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
+        String sql = "SELECT id, " + column + " " + operator + " (SELECT " + column + " FROM images WHERE id = ?) AS distance " +
                 "FROM images WHERE id != ? " +
                 "ORDER BY distance ASC LIMIT ?";
 
