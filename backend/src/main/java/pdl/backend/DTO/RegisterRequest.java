@@ -6,20 +6,19 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * Objet de transfert de données (DTO) pour la requête d'inscription d'un nouvel
- * utilisateur.
+ * Data Transfer Object (DTO) for a new user registration request.
  */
 @Data
 public class RegisterRequest {
-    /** Le nom d'utilisateur souhaité. */
+    /** The desired username. */
     @NotBlank
     @Size(min = 3, max = 20)
     private String username;
-    /** L'adresse email de l'utilisateur. */
+    /** The user's email address. */
     @NotBlank
     @Email
     private String email;
-    /** Le mot de passe choisi par l'utilisateur. */
+    /** The password chosen by the user. */
     @NotBlank
     @Size(min = 8)
     private String password;

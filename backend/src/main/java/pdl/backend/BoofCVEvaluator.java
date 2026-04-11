@@ -17,13 +17,13 @@ import java.io.IOException;
 public class BoofCVEvaluator {
 
     /**
-     * Calcule un histogramme RGB 3D (8x8x8) de l'image.
+     * Computes a 3D RGB histogram (8x8x8) of the image.
      * <p>
-     * Chaque composante R/G/B est quantifiée en 8 niveaux, puis on compte
-     * la fréquence de chaque combinaison pour obtenir 512 dimensions.
+     * Each R/G/B component is quantized into 8 levels, then the frequency of each
+     * combination is counted to produce 512 dimensions.
      *
-     * @param imageData Données brutes de l'image (JPEG/PNG)
-     * @return vecteur normalisé de 512 valeurs (somme = 1) ou tableau vide si erreur
+     * @param imageData Raw image bytes (JPEG/PNG)
+     * @return Normalized vector of 512 values (sum = 1), or empty array on error
      */
     public static float[] getRGBHistogram(byte[] imageData) {
         try {
@@ -33,7 +33,7 @@ public class BoofCVEvaluator {
             Planar<GrayU8> planar = ConvertBufferedImage.convertFromPlanar(bimg, null, true, GrayU8.class);
 
             int bins = 8;
-            float[] hist = new float[bins * bins * bins]; // 512 cases
+            float[] hist = new float[bins * bins * bins]; // 512 bins
 
             for (int y = 0; y < planar.height; y++) {
                 for (int x = 0; x < planar.width; x++) {
@@ -41,7 +41,7 @@ public class BoofCVEvaluator {
                     int g = planar.getBand(1).unsafe_get(x, y);
                     int b = planar.getBand(2).unsafe_get(x, y);
 
-                    // CORRIGÉ : Math.min pour éviter tout débordement hors [0, bins-1]
+                    // Math.min to prevent overflow outside [0, bins-1]
                     int bR = Math.min((r * bins) / 256, bins - 1);
                     int bG = Math.min((g * bins) / 256, bins - 1);
                     int bB = Math.min((b * bins) / 256, bins - 1);
@@ -57,12 +57,12 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Calcule un histogramme HSV 2D (teinte/saturation) de l'image.
+     * Computes a 2D HSV histogram (hue/saturation) of the image.
      * <p>
-     * La teinte est divisée en 8 intervalles (0..2π), la saturation en 8 intervalles.
+     * Hue is split into 8 intervals (0..2π), saturation into 8 intervals.
      *
-     * @param imageData Données brutes de l'image (JPEG/PNG)
-     * @return vecteur normalisé de 64 valeurs (somme = 1) ou tableau vide si erreur
+     * @param imageData Raw image bytes (JPEG/PNG)
+     * @return Normalized vector of 64 values (sum = 1), or empty array on error
      */
     public static float[] getHSVHistogram(byte[] imageData) {
         try {
@@ -75,17 +75,17 @@ public class BoofCVEvaluator {
 
             int binsH = 8;
             int binsS = 8;
-            float[] hist = new float[binsH * binsS]; // 64 cases
+            float[] hist = new float[binsH * binsS]; // 64 bins
 
             for (int y = 0; y < hsv.height; y++) {
                 for (int x = 0; x < hsv.width; x++) {
-                    float h = hsv.getBand(0).unsafe_get(x, y); // Teinte : 0 à 2*PI
-                    float s = hsv.getBand(1).unsafe_get(x, y); // Saturation : 0 à 1
+                    float h = hsv.getBand(0).unsafe_get(x, y); // Hue: 0 to 2*PI
+                    float s = hsv.getBand(1).unsafe_get(x, y); // Saturation: 0 to 1
 
                     int bH = (int) ((h / (2 * Math.PI)) * binsH);
                     int bS = (int) (s * binsS);
 
-                    // Clamp (inchangé, déjà correct)
+                    // Clamp to valid range
                     if (bH >= binsH) bH = binsH - 1;
                     if (bS >= binsS) bS = binsS - 1;
 
@@ -100,12 +100,12 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Calcule un histogramme des orientations de gradient (180°).
+     * Computes a gradient orientation histogram (180°).
      * <p>
-     * La direction du gradient est quantifiée en 18 bins (10° chacun), pondéré par la norme.
+     * The gradient direction is quantized into 18 bins (10° each), weighted by magnitude.
      *
-     * @param imageData Données brutes de l'image (JPEG/PNG)
-     * @return vecteur normalisé de 18 valeurs (somme = 1) ou tableau vide si erreur
+     * @param imageData Raw image bytes (JPEG/PNG)
+     * @return Normalized vector of 18 values (sum = 1), or empty array on error
      */
     public static float[] getGradientHistogram(byte[] imageData) {
         try {
@@ -119,7 +119,7 @@ public class BoofCVEvaluator {
 
             GImageDerivativeOps.gradient(DerivativeType.SOBEL, gray, derivX, derivY, boofcv.struct.border.BorderType.EXTENDED);
 
-            int bins = 18; // 10 degrés par bac sur 180°
+            int bins = 18; // 10 degrees per bin over 180°
             float[] hist = new float[bins];
 
             for (int y = 0; y < gray.height; y++) {
@@ -127,13 +127,13 @@ public class BoofCVEvaluator {
                     int dx = derivX.unsafe_get(x, y);
                     int dy = derivY.unsafe_get(x, y);
 
-                    // Orientation non signée : ramener entre 0 et PI
-                    double angle = Math.atan2(dy, dx); // entre -PI et +PI
-                    if (angle < 0) angle += Math.PI;   // entre  0   et  PI
+                    // Unsigned orientation: bring to range [0, PI]
+                    double angle = Math.atan2(dy, dx); // range: -PI to +PI
+                    if (angle < 0) angle += Math.PI;   // range:  0   to  PI
 
                     double magnitude = Math.sqrt(dx * dx + dy * dy);
 
-                    // CORRIGÉ : si magnitude == 0, on skip (atan2(0,0) = 0 mais inutile de polluer le bin 0)
+                    // Skip zero-magnitude pixels (atan2(0,0)=0 but contributes nothing useful)
                     if (magnitude == 0) continue;
 
                     int b = (int) ((angle / Math.PI) * bins);
@@ -150,10 +150,10 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Normalise un histogramme pour que la somme totale vaille 1.
+     * Normalizes a histogram so that the total sum equals 1.
      *
-     * @param hist Histogramme à normaliser
-     * @return histogramme normalisé (somme = 1)
+     * @param hist Histogram to normalize
+     * @return Normalized histogram (sum = 1)
      */
     private static float[] normalize(float[] hist) {
         float sum = 0;
@@ -166,45 +166,53 @@ public class BoofCVEvaluator {
     }
 
     /**
-     * Calcule l'histogramme d'une zone précise (ROI) d'une image.
+     * Computes the histogram of a specific region (ROI) of an image.
+     *
+     * @param imageData  Raw image bytes
+     * @param x          X coordinate of the top-left corner of the ROI
+     * @param y          Y coordinate of the top-left corner of the ROI
+     * @param w          Width of the ROI
+     * @param h          Height of the ROI
+     * @param descriptor Descriptor type: "rgb", "hsv", "gradient", or "ai"
+     * @return Feature vector for the cropped region, or empty array on error
      */
     public static float[] getHistogramROI(byte[] imageData, int x, int y, int w, int h, String descriptor) {
         try {
             BufferedImage bimg = ImageIO.read(new ByteArrayInputStream(imageData));
             if (bimg == null) {
-                System.out.println("Erreur : Impossible de lire l'image source.");
+                System.out.println("Error: could not read source image.");
                 return new float[0];
             }
 
-            // Sécurité : On s'assure que le rectangle est valide
+            // Clamp coordinates to image bounds
             int realX = Math.max(0, x);
             int realY = Math.max(0, y);
-            
-            // Si le point de départ est hors image, on arrête
+
+            // If the starting point is outside the image, abort
             if (realX >= bimg.getWidth() || realY >= bimg.getHeight()) {
-                System.out.println("Erreur : Coordonnées X/Y hors limites.");
+                System.out.println("Error: X/Y coordinates out of bounds.");
                 return new float[0];
             }
 
             int realW = Math.min(w, bimg.getWidth() - realX);
             int realH = Math.min(h, bimg.getHeight() - realY);
 
-            // Si la largeur ou hauteur est nulle, on arrête
+            // If width or height is zero, abort
             if (realW <= 0 || realH <= 0) {
-                System.out.println("Erreur : Largeur ou hauteur invalide.");
+                System.out.println("Error: invalid width or height.");
                 return new float[0];
             }
 
-            System.out.println("Découpage : x=" + realX + " y=" + realY + " w=" + realW + " h=" + realH);
+            System.out.println("Crop: x=" + realX + " y=" + realY + " w=" + realW + " h=" + realH);
 
-            // Découpage
+            // Crop the region
             BufferedImage cropped = bimg.getSubimage(realX, realY, realW, realH);
-            
-            // Utilisation du PNG (plus fiable que JPG en Java)
+
+            // Use PNG encoding (more reliable than JPEG in Java)
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
             boolean success = ImageIO.write(cropped, "png", baos);
             if (!success) {
-                System.out.println("Erreur : L'encodeur PNG a échoué.");
+                System.out.println("Error: PNG encoder failed.");
                 return new float[0];
             }
             byte[] croppedBytes = baos.toByteArray();
@@ -215,17 +223,15 @@ public class BoofCVEvaluator {
                 case "gradient" -> getGradientHistogram(croppedBytes);
                 case "ai" -> AIEvaluator.getAIVector(croppedBytes);
                 default -> {
-                    System.out.println("Erreur : Descripteur inconnu : " + descriptor);
+                    System.out.println("Error: unknown descriptor: " + descriptor);
                     yield new float[0];
                 }
             };
         } catch (Exception e) {
-            System.err.println("Exception dans getHistogramROI : " + e.getMessage());
+            System.err.println("Exception in getHistogramROI: " + e.getMessage());
             e.printStackTrace();
             return new float[0];
         }
     }
-
-
 
 }

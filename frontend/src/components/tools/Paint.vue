@@ -4,26 +4,26 @@ import api from '../../services/api';
 import { isAuthenticated } from '../../auth';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const ctx = ref<CanvasRenderingContext2D | null>(null); // Contexte de dessin
-const isDrawing = ref(false); // État du tracé (en cours ou non)
-const color = ref('#000000'); // Couleur actuelle
-const lineWidth = ref(5); // Épaisseur du trait
-const opacity = ref(1) // Opacité (1 = opaque)
-const message = ref(''); // Message de statut
-const tool = ref<'pen' | 'eraser' | 'fill'>('pen') // Outil sélectionné
-const undoStack = ref<ImageData[]>([]) // Pile pour Annuler
-const redoStack = ref<ImageData[]>([]) // Pile pour Rétablir
-const isFullscreen = ref(false) // État plein écran
-const filename = ref('') // Nom du fichier pour l'export
+const ctx = ref<CanvasRenderingContext2D | null>(null); // Drawing context
+const isDrawing = ref(false); // Whether a drawing action is in progress
+const color = ref('#000000'); // Current color
+const lineWidth = ref(5); // Stroke width
+const opacity = ref(1) // Opacity (1 = fully opaque)
+const message = ref(''); // Status message
+const tool = ref<'pen' | 'eraser' | 'fill'>('pen') // Selected tool
+const undoStack = ref<ImageData[]>([]) // Stack for undo
+const redoStack = ref<ImageData[]>([]) // Stack for redo
+const isFullscreen = ref(false) // Fullscreen state
+const filename = ref('') // Export filename
 
 /**
- * Initialisation du canvas et du contexte 2D au montage.
+ * Initializes the canvas and 2D context on mount.
  */
 onMounted(() => {
   if (canvasRef.value) {
     ctx.value = canvasRef.value.getContext('2d')
     if (ctx.value) {
-      // Fond blanc par défaut pour éviter la transparence lors de l'export PNG
+      // White background by default to avoid transparency on PNG export
       ctx.value.fillStyle = '#ffffff'
       ctx.value.fillRect(0, 0, canvasRef.value.width, canvasRef.value.height)
       
@@ -34,7 +34,7 @@ onMounted(() => {
 })
 
 /**
- * Commence une action de dessin ou de remplissage.
+ * Starts a drawing or fill action.
  */
 const startDrawing = (e: MouseEvent) => {
   saveState()
@@ -47,7 +47,7 @@ const startDrawing = (e: MouseEvent) => {
 }
 
 /**
- * Termine l'action de tracé.
+ * Ends the current drawing action.
  */
 const stopDrawing = () => {
   isDrawing.value = false
@@ -57,12 +57,12 @@ const stopDrawing = () => {
 }
 
 /**
- * Fonction de tracé continue.
+ * Continuous drawing function.
  */
 const draw = (e: MouseEvent) => {
   if (!isDrawing.value || !ctx.value || !canvasRef.value) return
 
-  // Calcul des coordonnées tenant compte du redimensionnement du canvas
+  // Compute coordinates accounting for canvas scaling
   const rect = canvasRef.value.getBoundingClientRect()
   const scaleX = canvasRef.value.width / rect.width
   const scaleY = canvasRef.value.height / rect.height
@@ -78,7 +78,7 @@ if (tool.value === 'pen') {
 }
 
 if (tool.value === 'eraser') {
-  ctx.value.globalCompositeOperation = 'destination-out' // Mode gomme
+  ctx.value.globalCompositeOperation = 'destination-out' // Eraser mode
   ctx.value.globalAlpha = 1
 }
 
@@ -188,7 +188,7 @@ const clearCanvas = () => {
   if (ctx.value && canvasRef.value) {
     ctx.value.fillStyle = '#ffffff'
     ctx.value.fillRect(0, 0, canvasRef.value.width, canvasRef.value.height)
-    ctx.value.beginPath() // Réinitialiser le tracé
+    ctx.value.beginPath() // Reset the path
   }
 }
 
@@ -214,7 +214,7 @@ const redo = () => {
 }
 
 /**
- * Sauvegarde le dessin actuel sur le serveur (format PNG).
+ * Saves the current drawing to the server (PNG format).
  */
 const saveImage = async () => {
   if (!canvasRef.value) return
@@ -228,12 +228,12 @@ const saveImage = async () => {
     try {
       await api.post('/images', formData)
       message.value = "Dessin sauvegardé avec succès ! Rechargez la page pour le voir."
-      
-      // Nettoyage après sauvegarde
+
+      // Clear canvas after save
       const ctx = canvasRef.value!.getContext('2d')
       if (ctx) {
-        const isNightMode = document.body.classList.contains('night-mode-body')
-        ctx.fillStyle = isNightMode ? '#1e1e1e' : '#ffffff'
+        const isDark = document.body.classList.contains('dark')
+        ctx.fillStyle = isDark ? '#1e1e1e' : '#ffffff'
         ctx.fillRect(0, 0, canvasRef.value!.width, canvasRef.value!.height)
       }
       filename.value = ''
@@ -420,7 +420,7 @@ onUnmounted(() => {
   transition: all 0.3s ease;
 }
 
-body.night-mode-body .paint-studio-wrapper {
+body.dark .paint-studio-wrapper {
   --studio-bg: #0f172a;
   --panel-bg: #1e293b;
   --border: #334155;
@@ -710,7 +710,7 @@ canvas {
   background: #f1f5f9;
 }
 
-body.night-mode-body .is-fullscreen .canvas-viewport {
+body.dark .is-fullscreen .canvas-viewport {
   background: #0f172a;
 }
 

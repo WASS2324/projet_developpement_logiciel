@@ -3,12 +3,12 @@ package pdl.backend.DTO;
 import lombok.Data;
 
 /**
- * Objet de transfert de données (DTO) pour la requête de connexion d'un utilisateur.
+ * Data Transfer Object (DTO) for a user login request.
  */
 @Data
 public class LoginRequest {
-    /** Le nom d'utilisateur fourni lors de la connexion. */
+    /** The username provided at login. */
     private String username;
-    /** Le mot de passe fourni lors de la connexion. */
+    /** The password provided at login. */
     private String password;
 }

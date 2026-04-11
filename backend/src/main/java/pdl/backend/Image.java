@@ -1,10 +1,10 @@
 package pdl.backend;
 
 /**
- * Modèle représentant une image stockée dans l'application.
+ * Model representing an image stored in the application.
  *
- * Contient les données binaires (octets), les métadonnées (dimensions, nom),
- * et les mots-clés associés.
+ * Contains the binary data (bytes), metadata (dimensions, name),
+ * and associated keywords.
  */
 public class Image {
   private static Long count = Long.valueOf(0);
@@ -17,10 +17,10 @@ public class Image {
   private Long userId;
 
   /**
-   * Crée une nouvelle instance d'image.
+   * Creates a new image instance.
    *
-   * @param name Nom du fichier image
-   * @param data Données binaires de l'image
+   * @param name Image file name
+   * @param data Binary image data
    */
   public Image(final String name, final byte[] data) {
     id = count++;
@@ -80,7 +80,7 @@ public class Image {
     this.userId = userId;
   }
 
-  // --- Histogrammes (Besoin 3) ---
+  // --- Feature histograms ---
   private float[] rgbHistogram;
   private float[] hsvHistogram;
   private float[] gradientHistogram;

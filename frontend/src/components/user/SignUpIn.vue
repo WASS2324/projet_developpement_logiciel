@@ -6,21 +6,21 @@ import { checkAuthStatus } from '../../auth'
 
 const router = useRouter()
 
-// --- Paramètres du Formulaire ---
-// Définit si le formulaire est en mode connexion ou inscription
-const isLogin = ref(true) // Mode Connexion (true) ou Inscription (false)
-// Données saisies par l'utilisateur
+// --- Form parameters ---
+// Determines whether the form is in login or registration mode
+const isLogin = ref(true) // Login mode (true) or Registration mode (false)
+// Data entered by the user
 const username = ref('')
 const email = ref('')
 const password = ref('')
 
-// --- États de Retour ---
+// --- Feedback states ---
 const errorMessage = ref('')
 const successMessage = ref('')
 const isLoading = ref(false)
 
 /**
- * Bascule entre Login et Register.
+ * Toggles between Login and Register mode.
  */
 const toggleMode = () => {
   isLogin.value = !isLogin.value
@@ -29,8 +29,8 @@ const toggleMode = () => {
 }
 
 /**
- * Gère la soumission du formulaire de connexion ou d'inscription.
- * Envoie les données au backend et gère la redirection ou le changement d'état.
+ * Handles form submission for login or registration.
+ * Sends data to the backend and manages redirection or state changes.
  */
 const handleSubmit = async () => {
   errorMessage.value = ''
@@ -39,22 +39,22 @@ const handleSubmit = async () => {
 
   try {
     if (isLogin.value) {
-      // Connexion
+      // Login
       await api.post('/auth/login', {
         username: username.value,
         password: password.value
       })
-      // Au lieu d'un simple "true", on interroge le serveur pour valider la session JSESSIONID
+      // Query the server to validate the JSESSIONID session instead of a simple flag
       await checkAuthStatus()
       successMessage.value = 'Connexion réussie ! Redirection...'
       
-      // Redirection après succès
+      // Redirect after success
       setTimeout(() => {
         router.push('/')
       }, 1000)
       
     } else {
-      // Inscription
+      // Registration
       await api.post('/auth/register', {
         username: username.value,
         email: email.value,
@@ -62,16 +62,16 @@ const handleSubmit = async () => {
       })
       successMessage.value = 'Inscription réussie ! Vous pouvez maintenant vous connecter.'
       
-      // Bascule vers le mode login
+      // Switch back to login mode
       setTimeout(() => {
         isLogin.value = true
         successMessage.value = ''
-        password.value = '' // On vide le mot de passe pour la sécurité
+        password.value = '' // Clear the password for security
       }, 2000)
     }
   } catch (error: any) {
     if (error.response && error.response.data) {
-      // Affiche directement le message d'erreur retourné par le backend
+      // Display the error message returned by the backend directly
       errorMessage.value = error.response.data
     } else {
       errorMessage.value = 'Une erreur inattendue est survenue au niveau du serveur.'
@@ -106,7 +106,7 @@ const handleSubmit = async () => {
           </div>
         </div>
 
-        <!-- Le champ email n'apparaît qu'en mode Inscription -->
+        <!-- The email field only appears in registration mode -->
         <div class="form-group" v-if="!isLogin">
           <label for="email">Adresse e-mail</label>
           <div class="input-wrapper">
@@ -169,53 +169,57 @@ const handleSubmit = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 70vh;
-  padding: 20px;
+  min-height: 72vh;
+  padding: 24px;
 }
 
 .auth-card {
-  background: white;
+  background: var(--bg-elevated);
   width: 100%;
-  max-width: 420px;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
-  padding: 40px;
-  transition: all 0.3s ease;
+  max-width: 400px;
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
+  padding: 40px 36px;
 }
 
+/* Header */
 .auth-header {
   text-align: center;
-  margin-bottom: 30px;
+  margin-bottom: 28px;
 }
 
 .auth-header h2 {
-  margin: 0 0 10px;
-  color: #333;
-  font-size: 1.8rem;
+  font-size: 1.6rem;
+  color: var(--text);
+  margin-bottom: 6px;
 }
 
 .auth-header .subtitle {
-  color: #666;
+  color: var(--text-muted);
+  font-size: 0.9rem;
   margin: 0;
 }
 
+/* Form */
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   text-align: left;
 }
 
 .form-group label {
   font-weight: 600;
-  font-size: 0.9rem;
-  color: #444;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
 }
 
 .input-wrapper {
@@ -226,155 +230,109 @@ const handleSubmit = async () => {
 
 .input-icon {
   position: absolute;
-  left: 15px;
-  color: #888;
+  left: 13px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  pointer-events: none;
 }
 
 .input-wrapper input {
   width: 100%;
-  padding: 12px 15px 12px 42px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  font-size: 1rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  padding: 11px 14px 11px 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: 0.925rem;
+  font-family: inherit;
+  background: var(--bg-input);
+  color: var(--text);
   box-sizing: border-box;
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+
+.input-wrapper input::placeholder {
+  color: var(--text-muted);
 }
 
 .input-wrapper input:focus {
   outline: none;
-  border-color: #646cff;
-  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
+/* Alerts */
 .alert {
-  padding: 12px 15px;
-  border-radius: 8px;
+  padding: 11px 14px;
+  border-radius: var(--r-md);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   font-weight: 500;
-  font-size: 0.95rem;
+  font-size: 0.875rem;
   text-align: left;
+  border: 1px solid transparent;
 }
 
 .alert.error {
-  background-color: #fee2e2;
-  color: #b71c1c;
-  border: 1px solid #ef9a9a;
+  background: var(--danger-subtle);
+  color: var(--danger);
+  border-color: var(--danger-border);
 }
 
 .alert.success {
-  background-color: #eef2ff;
-  color: #4338ca;
-  border: 1px solid #c7d2fe;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  border-color: var(--accent-ring);
 }
 
+/* Submit */
 .submit-btn {
-  background-color: #646cff;
-  color: white;
+  background: var(--accent);
+  color: #fff;
   border: none;
-  padding: 14px;
-  border-radius: 8px;
-  font-size: 1.05rem;
-  font-weight: bold;
+  padding: 13px 20px;
+  border-radius: var(--r-md);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s, transform 0.1s;
-  margin-top: 10px;
+  transition: background var(--t) var(--ease), transform var(--t) var(--ease);
+  margin-top: 4px;
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   align-items: center;
 }
 
 .submit-btn:hover:not(:disabled) {
-  background-color: #535bf2;
+  background: var(--accent-hover);
 }
 
 .submit-btn:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(1px);
 }
 
 .submit-btn:disabled {
-  background-color: #c7d2fe;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
+/* Footer */
 .auth-footer {
   text-align: center;
-  margin-top: 25px;
-  font-size: 0.95rem;
-  color: #666;
+  margin-top: 22px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
 }
 
 .toggle-link {
-  color: #646cff;
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color var(--t) var(--ease);
 }
 
 .toggle-link:hover {
-  color: #535bf2;
+  color: var(--accent-hover);
   text-decoration: underline;
-}
-
-/* =============================
-   Mode Sombre (Night Mode)
-   ============================= */
-body.night-mode-body .auth-card {
-  background: #2a2a2a;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
-  border: 1px solid #444;
-}
-
-body.night-mode-body .auth-header h2 {
-  color: #eee;
-}
-
-body.night-mode-body .auth-header .subtitle {
-  color: #aaa;
-}
-
-body.night-mode-body .form-group label {
-  color: #bbb;
-}
-
-body.night-mode-body .input-wrapper input {
-  background-color: #333;
-  border-color: #555;
-  color: #eee;
-}
-
-body.night-mode-body .input-wrapper input:focus {
-  border-color: #646cff;
-  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.15);
-}
-
-body.night-mode-body .input-icon {
-  color: #777;
-}
-
-body.night-mode-body .auth-footer {
-  color: #aaa;
-}
-
-body.night-mode-body .toggle-link {
-  color: #646cff;
-}
-
-body.night-mode-body .toggle-link:hover {
-  color: #535bf2;
-}
-
-body.night-mode-body .alert.error {
-  background-color: #3a1a1a;
-  color: #ff8a80;
-  border-color: #5c2323;
-}
-
-body.night-mode-body .alert.success {
-  background-color: #1e1b4b;
-  color: #c7d2fe;
-  border-color: #312e81;
 }
 </style>

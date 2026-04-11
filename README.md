@@ -16,7 +16,7 @@ Le projet suit une architecture **Client-Serveur** en deux parties distinctes :
 | Frontend | Vue.js 3 + Vite + TypeScript | `frontend/` |
 | Base de données | PostgreSQL + pgvector | — |
 
-![Schéma de la base de données](Doc/DB/DB_structure.png)
+![Schéma de la base de données](Doc/DB_struct.png)
 
 ---
 
@@ -131,15 +131,16 @@ Un audit de sécurité OWASP Top 10 a été réalisé sur l'ensemble de l'applic
 
 ---
 
-## Installation locale
+### 1. Installation Automatisée (Recommandé)
 
-### 1. Base de données
+Vous pouvez configurer l'ensemble de l'environnement (base de données local, .env, dépendances frontend) avec le script fourni :
 
 ```bash
-# Créer la base et l'utilisateur PostgreSQL
-sudo -u postgres psql -c "CREATE ROLE <user> LOGIN PASSWORD '<password>';"
-sudo -u postgres psql -c "CREATE DATABASE <dbname> OWNER <user>;"
+chmod +x setup_env.sh
+./setup_env.sh
 ```
+
+### 2. Installation manuelle
 
 ### 2. Variables d'environnement
 

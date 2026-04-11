@@ -34,7 +34,7 @@ public class AIEvaluator {
                     .optApplication(Application.CV.IMAGE_CLASSIFICATION)
                     .setTypes(Image.class, Classifications.class)
                     .build();
-            
+
             model = criteria.loadModel();
             predictor = model.newPredictor();
             System.out.println(" Moteur IA prêt pour l'extraction de vecteurs !");
@@ -73,7 +73,7 @@ public class AIEvaluator {
             // 3. Conversion de la liste d'objets en un tableau primitif de probabilités
             float[] vecteur = new float[sortedItems.size()];
             for (int i = 0; i < sortedItems.size(); i++) {
-                vecteur[i] = (float) sortedItems.get(i).getProbability();
+                vector[i] = (float) sortedItems.get(i).getProbability();
             }
             return vecteur;
             

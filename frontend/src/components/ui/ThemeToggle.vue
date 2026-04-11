@@ -5,12 +5,7 @@ const isNightMode = ref(false)
 
 const toggleNightMode = () => {
   isNightMode.value = !isNightMode.value
-
-  if (isNightMode.value) {
-    document.body.classList.add('night-mode-body')
-  } else {
-    document.body.classList.remove('night-mode-body')
-  }
+  document.body.classList.toggle('dark', isNightMode.value)
 }
 </script>
 
@@ -36,52 +31,45 @@ const toggleNightMode = () => {
 }
 
 .toggle-track {
-  width: 50px;
-  height: 26px;
-  background-color: #e2e8f0;
-  border-radius: 30px;
+  width: 46px;
+  height: 24px;
+  background: var(--bg-subtle);
+  border-radius: var(--r-full);
   position: relative;
-  transition: background-color 0.3s ease;
-  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
-  border: 1px solid #cbd5e1;
+  transition: background 0.25s var(--ease);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.08);
 }
 
 .theme-toggle-switch.is-active .toggle-track {
-  background-color: #334155;
-  border-color: #1e293b;
+  background: #1E293B;
+  border-color: #334155;
 }
 
 .toggle-thumb {
   position: absolute;
   top: 1px;
   left: 1px;
-  width: 22px;
-  height: 22px;
-  background-color: white;
+  width: 20px;
+  height: 20px;
+  background: #fff;
   border-radius: 50%;
-  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
 }
 
 .theme-toggle-switch.is-active .toggle-thumb {
-  transform: translateX(24px);
-  background-color: #1e293b;
-  border-color: #475569;
+  transform: translateX(22px);
+  background: #334155;
 }
 
 .toggle-thumb i {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
 }
 
-.fa-sun {
-  color: #f59e0b;
-}
-
-.fa-moon {
-  color: #cbd5e1;
-}
+.fa-sun  { color: #F59E0B; }
+.fa-moon { color: #94A3B8; }
 </style>

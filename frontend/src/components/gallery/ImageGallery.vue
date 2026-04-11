@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Composant ImageGallery
- * Gère l'affichage de la grille d'images avec défilement infini et recherche.
+ * ImageGallery component
+ * Manages the image grid display with infinite scrolling and search.
  */
 import { ref, onMounted, computed, onUnmounted } from "vue"
 import api from '../../services/api'
@@ -39,8 +39,8 @@ const visibleImages = computed(() => {
 })
 
 /**
- * Gère le défilement infini (Infinite Scroll).
- * Charge plus d'images quand on arrive en bas de la page.
+ * Handles infinite scrolling.
+ * Loads more images when the bottom of the page is reached.
  */
 const handleScroll = () => {
   const scrollY = window.scrollY
@@ -55,7 +55,7 @@ const handleScroll = () => {
 }
 
 /**
- * Récupère la liste initiale des images depuis le serveur.
+ * Fetches the initial list of images from the server.
  */
 const fetchImages = async () => {
   try {
@@ -63,12 +63,12 @@ const fetchImages = async () => {
     images.value = response.data
     currentPage.value = 1
   } catch (error) {
-    console.error("Erreur récupération images:", error)
+    console.error("Error fetching images:", error)
   }
 }
 
 /**
- * Recherche des images selon les filtres sélectionnés (ID, Nom, Mot-clé).
+ * Searches images according to the selected filters (ID, Name, Keyword).
  */
 const searchImages = async () => {
   if (!searchQuery.value.trim()) {
@@ -87,14 +87,14 @@ const searchImages = async () => {
     const ids: number[] = response.data
     const all = images.value
 
-    // On reconstruit la liste en filtrant par les IDs retournés
+    // Rebuild the list by filtering with the returned IDs
     images.value = ids.map(
       id => all.find(img => img.id === id) ?? { id, name: `Image ${id}` }
     )
     currentPage.value = 1
 
   } catch (error) {
-    console.error("Erreur recherche:", error)
+    console.error("Error during search:", error)
   }
 }
 
@@ -204,31 +204,33 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* === Search bar ======================================================== */
+
 .search-wrapper {
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
   width: 100%;
 }
 
 .search-main-bar {
   display: flex;
   align-items: center;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 6px 12px;
-  gap: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-  transition: all 0.3s ease;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 6px 10px;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
 }
 
 .search-main-bar:focus-within {
-  border-color: #646cff;
-  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .search-left-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
 }
 
 .search-icon-btn {
@@ -236,98 +238,83 @@ onUnmounted(() => {
   border: none;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
-  font-size: 1rem;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+  font-size: 0.95rem;
 }
 
 .action-search {
-  color: #646cff;
+  color: var(--accent);
 }
 .action-search:hover {
-  background: rgba(100, 108, 255, 0.1);
+  background: var(--accent-subtle);
 }
 
 .action-reset {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 .action-reset:hover {
-  background: rgba(148, 163, 184, 0.1);
-  color: #ef4444;
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
 .modern-search-input {
   flex: 1;
   border: none;
   outline: none;
-  font-size: 1rem;
-  color: #1e293b;
+  font-size: 0.925rem;
+  font-family: inherit;
+  color: var(--text);
   background: transparent;
   padding: 4px 0;
 }
 
+.modern-search-input::placeholder {
+  color: var(--text-muted);
+}
+
 .search-type-selector {
   display: flex;
-  background: #f1f5f9;
+  background: var(--bg-subtle);
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   gap: 2px;
 }
 
 .type-pill {
   border: none;
   background: transparent;
-  padding: 4px 12px;
-  font-size: 0.8rem;
+  padding: 4px 10px;
+  font-size: 0.78rem;
   font-weight: 600;
-  color: #64748b;
-  border-radius: 6px;
+  font-family: inherit;
+  color: var(--text-muted);
+  border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
   white-space: nowrap;
+  letter-spacing: 0.01em;
 }
 
 .type-pill:hover {
-  color: #1e293b;
+  color: var(--text);
 }
 
 .type-pill.active {
-  background: white;
-  color: #646cff;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  background: var(--bg-elevated);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
-/* Mode Nuit */
-body.night-mode-body .search-main-bar {
-  background: #1e293b;
-  border-color: #334155;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-}
-
-body.night-mode-body .modern-search-input {
-  color: #f1f5f9;
-}
-
-body.night-mode-body .search-type-selector {
-  background: #0f172a;
-}
-
-body.night-mode-body .type-pill {
-  color: #94a3b8;
-}
-
-body.night-mode-body .type-pill.active {
-  background: #334155;
-  color: #818cf8;
-}
+/* === Layout ============================================================ */
 
 .gallery-main-layout {
   display: flex;
-  gap: 2.5rem;
+  gap: 2rem;
   align-items: flex-start;
 }
 
@@ -337,82 +324,104 @@ body.night-mode-body .type-pill.active {
 }
 
 .gallery-right {
-  width: 700px;
+  width: 680px;
   flex-shrink: 0;
 }
+
+/* === Grid ============================================================== */
 
 .image-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 1.25rem;
+  gap: 1rem;
   margin-bottom: 2rem;
 }
 
 .image-card {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(136, 136, 136, 0.2);
-  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
   display: flex;
   flex-direction: column;
 }
 
 .image-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-  border-color: #646cff;
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent);
 }
 
 .image-card.is-selected {
-  border-color: #646cff;
-  box-shadow: 0 0 0 2px #646cff;
-  background: rgba(100, 108, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow-sm);
+  background: var(--accent-subtle);
 }
 
 .card-img-wrapper {
   aspect-ratio: 1;
   overflow: hidden;
-  background: rgba(0,0,0,0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: var(--bg-subtle);
 }
 
 .card-img-wrapper img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.5s;
+  transition: transform 0.45s var(--ease);
+  display: block;
 }
 
 .image-card:hover .card-img-wrapper img {
-  transform: scale(1.1);
+  transform: scale(1.07);
 }
 
 .card-info {
-  padding: 0.75rem;
-  text-align: center;
+  padding: 10px 12px;
 }
 
 .image-name {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 500;
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   display: block;
 }
 
-body.night-mode-body .image-card {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.1);
+/* === Sidebar controls ================================================== */
+
+.sidebar-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
 }
 
-body.night-mode-body .image-card:hover {
-  background: rgba(255, 255, 255, 0.05);
+.close-sidebar-btn {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: var(--r-md);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease), border-color var(--t) var(--ease);
 }
+
+.close-sidebar-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* === Responsive ======================================================== */
 
 @media (max-width: 1100px) {
   .gallery-main-layout {
@@ -421,36 +430,5 @@ body.night-mode-body .image-card:hover {
   .gallery-right {
     width: 100%;
   }
-}
-.sidebar-header-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.close-sidebar-btn {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #64748b;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s;
-}
-
-.close-sidebar-btn:hover {
-  background: #e2e8f0;
-  color: #1e293b;
-}
-
-body.night-mode-body .close-sidebar-btn {
-  background: #1e293b;
-  border-color: #334155;
-  color: #94a3b8;
 }
 </style>

@@ -23,7 +23,7 @@ import java.util.Map;
 import pdl.backend.entities.User;
 
 /**
- * Contrôleur REST gérant l'authentification et l'inscription des utilisateurs.
+ * REST controller managing user authentication and registration.
  */
 @RestController
 @RequestMapping("/auth")
@@ -38,12 +38,10 @@ public class AuthController {
     }
 
     /**
-     * Inscrit un nouvel utilisateur dans le système.
+     * Registers a new user in the system.
      *
-     * @param request Objet contenant le nom d'utilisateur, l'email et le mot de
-     *                passe
-     * @return 201 CREATED si l'inscription est un succès, 409 CONFLICT si
-     *         l'utilisateur ou l'email existe déjà.
+     * @param request Object containing the username, email and password
+     * @return 201 CREATED on success, 409 CONFLICT if the username or email already exists.
      */
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
@@ -56,11 +54,10 @@ public class AuthController {
     }
 
     /**
-     * Authentifie un utilisateur et initialise son contexte de sécurité.
+     * Authenticates a user and initializes their security context.
      *
-     * @param loginRequest Objet contenant le nom d'utilisateur et le mot de passe
-     * @return 200 OK en cas de succès, 401 UNAUTHORIZED si les identifiants sont
-     *         invalides.
+     * @param loginRequest Object containing the username and password
+     * @return 200 OK on success, 401 UNAUTHORIZED if credentials are invalid.
      */
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest request,
@@ -73,9 +70,8 @@ public class AuthController {
             SecurityContextHolder.setContext(context);
 
             HttpSessionSecurityContextRepository repo = new HttpSessionSecurityContextRepository();
-            repo.saveContext(context, request, response); // on envoie le token à Spring
-                                                          // Security
-            // on envoie le token au frontend
+            repo.saveContext(context, request, response); // persist context in Spring Security
+            // send session to frontend
             return ResponseEntity.ok("Login successful");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid username or password");

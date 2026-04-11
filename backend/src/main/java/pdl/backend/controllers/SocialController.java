@@ -15,8 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Contrôleur REST gérant les interactions sociales (likes, commentaires) sur
- * les images.
+ * REST controller managing social interactions (likes, comments) on images.
  */
 @RestController
 @RequestMapping("/images/{id}")
@@ -33,11 +32,10 @@ public class SocialController {
     }
 
     /**
-     * Récupère l'utilisateur connecté à partir des informations d'authentification.
+     * Retrieves the authenticated user from the authentication information.
      *
-     * @param authentication Informations d'authentification de l'utilisateur
-     * @return Un {@link Optional} contenant l'utilisateur s'il est trouvé, sinon
-     *         vide
+     * @param authentication User authentication information
+     * @return An {@link Optional} containing the user if found, otherwise empty
      */
     private Optional<User> getAuthenticatedUser(Authentication authentication) {
         if (authentication == null)
@@ -46,12 +44,11 @@ public class SocialController {
     }
 
     /**
-     * Permet à un utilisateur authentifié d'ajouter un "J'aime" à une image.
+     * Allows an authenticated user to add a like to an image.
      *
-     * @param id             Identifiant de l'image à aimer
-     * @param authentication Informations d'authentification de l'utilisateur
-     * @return 200 OK si le like a été ajouté, 401 UNAUTHORIZED si l'utilisateur
-     *         n'est pas connecté
+     * @param id             ID of the image to like
+     * @param authentication User authentication information
+     * @return 200 OK if the like was added, 401 UNAUTHORIZED if the user is not authenticated
      */
     @PostMapping("/like")
     public ResponseEntity<?> likeImage(@PathVariable long id, Authentication authentication) {
@@ -64,12 +61,11 @@ public class SocialController {
     }
 
     /**
-     * Permet à un utilisateur authentifié de retirer son "J'aime" d'une image.
+     * Allows an authenticated user to remove their like from an image.
      *
-     * @param id             Identifiant de l'image
-     * @param authentication Informations d'authentification de l'utilisateur
-     * @return 204 NO CONTENT si le like a été retiré, 401 UNAUTHORIZED si
-     *         l'utilisateur n'est pas connecté
+     * @param id             ID of the image
+     * @param authentication User authentication information
+     * @return 204 NO CONTENT if the like was removed, 401 UNAUTHORIZED if the user is not authenticated
      */
     @DeleteMapping("/like")
     public ResponseEntity<?> unlikeImage(@PathVariable long id, Authentication authentication) {
@@ -82,10 +78,10 @@ public class SocialController {
     }
 
     /**
-     * Récupère le nombre total de "J'aime" pour une image donnée.
+     * Returns the total number of likes for a given image.
      *
-     * @param id Identifiant de l'image
-     * @return Le nombre de likes de l'image
+     * @param id ID of the image
+     * @return The like count for the image
      */
     @GetMapping("/likes/count")
     public ResponseEntity<Long> getLikeCount(@PathVariable long id) {
@@ -93,14 +89,13 @@ public class SocialController {
     }
 
     /**
-     * Ajoute un commentaire à une image par un utilisateur authentifié.
+     * Adds a comment to an image by an authenticated user.
      *
-     * @param id             Identifiant de l'image
-     * @param body           Corps de la requête contenant le texte du commentaire
-     *                       (clé "content")
-     * @param authentication Informations d'authentification de l'utilisateur
-     * @return 201 CREATED avec le commentaire créé, 400 BAD REQUEST si le contenu
-     *         est vide, ou 401 UNAUTHORIZED si non connecté
+     * @param id             ID of the image
+     * @param body           Request body containing the comment text (key "content")
+     * @param authentication User authentication information
+     * @return 201 CREATED with the created comment, 400 BAD REQUEST if the content
+     *         is empty, or 401 UNAUTHORIZED if not authenticated
      */
 
     @GetMapping("/like/state")
@@ -134,10 +129,10 @@ public class SocialController {
     }
 
     /**
-     * Récupère la liste de tous les commentaires d'une image.
+     * Returns the list of all comments for an image.
      *
-     * @param id Identifiant de l'image
-     * @return Une liste de {@link Comment} associés à l'image
+     * @param id ID of the image
+     * @return A list of {@link Comment} objects associated with the image
      */
     @GetMapping("/comments")
     public ResponseEntity<List<Comment>> getComments(@PathVariable long id) {

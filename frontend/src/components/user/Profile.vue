@@ -7,7 +7,7 @@ import ImageGallery from '../gallery/ImageGallery.vue'
 const errorMessage = ref('')
 const activeTab = ref<'mine' | 'liked'>('mine')
 
-// Force la mise à jour des galeries après un upload 
+// Forces gallery refresh after an upload
 const refreshKey = ref(0)
 const refreshGallery = () => {
   refreshKey.value++

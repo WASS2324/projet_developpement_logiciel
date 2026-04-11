@@ -67,7 +67,7 @@ public class ImageDaoTests {
         });
         
         // Then an explicit exception is thrown
-        assertTrue(exception.getMessage().contains("Le dossier images n'existe pas"));
+        assertTrue(exception.getMessage().contains("Image directory does not exist"));
     }
 
     /**
@@ -103,13 +103,13 @@ public class ImageDaoTests {
         List<Image> retrieved = imageDao.retrieveAll();
         
         // Verify that only valid images are in the map (3 lowercase + 1 uppercase = 4)
-        assertEquals(2, retrieved.size(), "Il ne devrait y avoir que 2 images indexées");
-        
+        assertEquals(2, retrieved.size(), "Only 2 images should be indexed");
+
         // Assert invalid files are not in the list
         boolean hasTxt = retrieved.stream().anyMatch(img -> img.getName().endsWith(".txt"));
         boolean hasPdf = retrieved.stream().anyMatch(img -> img.getName().endsWith(".pdf"));
-        
-        assertFalse(hasTxt, "Les fichiers texte (.txt) ne doivent pas être indexés");
-        assertFalse(hasPdf, "Les fichiers PDF (.pdf) ne doivent pas être indexés");
+
+        assertFalse(hasTxt, "Text files (.txt) must not be indexed");
+        assertFalse(hasPdf, "PDF files (.pdf) must not be indexed");
     }
 }

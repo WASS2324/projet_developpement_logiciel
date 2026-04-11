@@ -4,28 +4,27 @@ import jakarta.persistence.*;
 import lombok.Data;
 
 /**
- * Entité JPA représentant un utilisateur inscrit dans le système.
+ * JPA entity representing a registered user in the system.
  */
 @Entity
 @Table(name = "users")
 @Data
 public class User {
-    /** Identifiant unique de l'utilisateur. */
+    /** Unique identifier for the user. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Nom d'utilisateur, doit être unique dans le système. */
+    /** Username, must be unique in the system. */
     @Column(unique = true, nullable = false)
     private String username;
 
-    /** Adresse email de l'utilisateur, doit être unique. */
+    /** User's email address, must be unique. */
     @Column(unique = true, nullable = false)
     private String email;
 
-    /** Mot de passe haché de l'utilisateur pour des raisons de sécurité. */
+    /** Hashed password for security — excluded from JSON responses. */
     @Column(nullable = false)
-    @com.fasterxml.jackson.annotation.JsonIgnore // on rajoute cette ligne pour indiquer au framework de ne pas envoyer
-                                                 // le mdp dans les reponses json
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String passwordHash;
 }

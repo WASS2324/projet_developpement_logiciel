@@ -1,30 +1,30 @@
 <script setup lang="ts">
 /**
- * Composant ImageKeywords
- * Gère l'affichage, l'ajout et la suppression des mots-clés liés à une image.
+ * ImageKeywords component
+ * Manages the display, addition and removal of keywords associated with an image.
  */
 import { ref, watch, computed } from "vue"
 import api from '../../services/api'
-import { currentUserId } from '../../auth' // ID de l'utilisateur actuellement connecté
+import { currentUserId } from '../../auth' // ID of the currently authenticated user
 
 const props = defineProps<{
-  imageId: number | null // ID de l'image de référence
+  imageId: number | null // ID of the reference image
 }>()
 
-const keywords = ref<string[]>([]) // Liste dynamique des mots-clés
-const newKeyword = ref("") // Modèle pour le champ de saisie
-const message = ref("") // Message d'état (erreur/succès)
-const imageOwnerId = ref<number | null>(null) // ID du propriétaire de l'image (récupéré)
+const keywords = ref<string[]>([]) // Dynamic list of keywords
+const newKeyword = ref("") // Model for the input field
+const message = ref("") // Status message (error/success)
+const imageOwnerId = ref<number | null>(null) // ID of the image owner (fetched from API)
 
 /**
- * Calcule si l'utilisateur connecté est le propriétaire de l'image.
+ * Computes whether the authenticated user is the owner of the image.
  */
 const isOwner = computed(() => {
   return currentUserId.value !== null && currentUserId.value === imageOwnerId.value
 })
 
 /**
- * Récupère les mots-clés et l'ID du propriétaire de l'image.
+ * Fetches the keywords and owner ID for the image.
  */
 const fetchKeywords = async () => {
   if (!props.imageId) return
@@ -33,18 +33,15 @@ const fetchKeywords = async () => {
     const response = await api.get(`/images`)
     const img = response.data.find((i:any) => i.id === props.imageId)
     keywords.value = img?.keywords ?? []
-    imageOwnerId.value = img?.userId ?? null // On récupère l'ID du propriétaire
+    imageOwnerId.value = img?.userId ?? null // Fetch the owner's ID
   } catch {
     message.value = "Erreur récupération mots-clés"
   }
 }
 
 /**
- * Ajoute un nouveau mot-clé en appelant l'endpoint backend dédié.
- * Rafraîchit la liste après succès.
- */
-/**
- * Envoie une requête PUT pour ajouter un mot-clé.
+ * Sends a PUT request to add a keyword.
+ * Refreshes the list on success.
  */
 const addKeyword = async () => {
   if (!props.imageId || !newKeyword.value.trim() || !isOwner.value) return
@@ -63,11 +60,8 @@ const addKeyword = async () => {
 }
 
 /**
- * Supprime un mot-clé spécifique.
- * @param tag Le mot-clé à retirer
- */
-/**
- * Envoie une requête DELETE pour supprimer un mot-clé.
+ * Sends a DELETE request to remove a specific keyword.
+ * @param tag The keyword to remove
  */
 const removeKeyword = async (tag:string) => {
   if (!props.imageId || !isOwner.value) return
@@ -136,187 +130,170 @@ watch(() => props.imageId, fetchKeywords)
 
 <style scoped>
 .keywords-container {
-  margin-top: 1.5rem;
-  padding: 1.5rem;
-  background: rgba(100, 108, 255, 0.03);
-  border: 1px solid rgba(136, 136, 136, 0.15);
-  border-radius: 16px;
+  padding: 1.25rem;
+  background: var(--accent-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
   text-align: left;
-}
-
-body.night-mode-body .keywords-container {
-  background: rgba(255, 255, 255, 0.02);
-  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .keywords-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 1.2rem;
-  color: #1e293b;
-}
-
-body.night-mode-body .keywords-header {
-  color: #e2e8f0;
+  gap: 8px;
+  margin-bottom: 1rem;
 }
 
 .keywords-header i {
-  color: #646cff;
-  font-size: 1.1rem;
+  color: var(--accent);
+  font-size: 0.95rem;
 }
 
 .keywords-header h3 {
-  margin: 0;
-  font-size: 1.1rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
 }
 
 .tags-wrapper {
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .tags-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .elegant-tag {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 50px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #475569;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-body.night-mode-body .elegant-tag {
-  background: #1e293b;
-  border-color: #334155;
-  color: #cbd5e1;
+  gap: 6px;
+  padding: 5px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  font-size: 0.825rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease),
+              transform var(--t) var(--ease);
 }
 
 .elegant-tag:hover {
   transform: translateY(-1px);
-  border-color: #646cff;
-  box-shadow: 0 4px 6px rgba(100, 108, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
 .tag-remove-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
   border-radius: 50%;
   cursor: pointer;
-  font-size: 0.7rem;
-  transition: all 0.2s;
-}
-
-body.night-mode-body .tag-remove-btn {
-  background: #334155;
-  color: #64748b;
+  font-size: 0.65rem;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
 }
 
 .tag-remove-btn:hover {
-  background: #fee2e2;
-  color: #ef4444;
+  background: var(--danger-subtle);
+  color: var(--danger);
 }
 
-/* Animations de liste */
+/* List animations */
 .list-enter-active, .list-leave-active {
-  transition: all 0.3s ease;
+  transition: all 0.2s var(--ease);
 }
 .list-enter-from, .list-leave-to {
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(0.85);
 }
 
+/* Add keyword */
 .add-tag-box {
-  margin-top: 1.2rem;
-  padding-top: 1.2rem;
-  border-top: 1px dashed rgba(136, 136, 136, 0.2);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
 }
 
 .input-group {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .input-group input {
   flex: 1;
-  padding: 10px 15px;
-  border: 2px solid #e2e8f0;
-  border-radius: 10px;
-  font-size: 0.95rem;
-  background: white;
-  transition: all 0.2s;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: 0.875rem;
   font-family: inherit;
+  background: var(--bg-input);
+  color: var(--text);
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
 }
 
-body.night-mode-body .input-group input {
-  background: #0f172a;
-  border-color: #334155;
-  color: white;
+.input-group input::placeholder {
+  color: var(--text-muted);
 }
 
 .input-group input:focus {
   outline: none;
-  border-color: #646cff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .add-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #646cff;
-  color: white;
+  background: var(--accent);
+  color: #fff;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   cursor: pointer;
-  transition: all 0.2s;
+  font-size: 0.9rem;
+  transition: background var(--t) var(--ease), transform var(--t) var(--ease);
 }
 
 .add-btn:hover:not(:disabled) {
-  background: #4f46e5;
+  background: var(--accent-hover);
   transform: scale(1.05);
 }
 
 .add-btn:disabled {
-  background: #cbd5e1;
+  background: var(--border);
+  color: var(--text-muted);
   cursor: not-allowed;
+  transform: none;
 }
 
 .status-msg {
-  margin-top: 8px;
-  font-size: 0.85rem;
-  color: #10b981;
+  margin-top: 7px;
+  font-size: 0.82rem;
+  color: var(--success);
   font-weight: 500;
 }
 
 .status-msg.error {
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .no-tags {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-style: italic;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 </style>
