@@ -31,4 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+.env
+backend/.env
+cookies.txt
+lancement.md
 

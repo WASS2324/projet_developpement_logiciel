@@ -2,6 +2,11 @@ package pdl.backend;
 
 import java.util.List;
 
+/**
+ * Request model for image search.
+ *
+ * Used to serialize/deserialize search filters sent by the frontend.
+ */
 public class ImageSearchRequest {
     private String name;
     private String size;

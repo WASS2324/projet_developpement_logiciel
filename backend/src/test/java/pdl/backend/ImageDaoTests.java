@@ -11,9 +11,13 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.support.KeyHolder;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,23 +67,34 @@ public class ImageDaoTests {
         });
         
         // Then an explicit exception is thrown
-        assertTrue(exception.getMessage().contains("Le dossier images n'existe pas"));
+        assertTrue(exception.getMessage().contains("Image directory does not exist"));
+    }
+
+    /**
+     * Creates real image bytes for the given format ("png" or "jpeg") so that
+     * BoofCVEvaluator can successfully read them and compute descriptors.
+     */
+    private byte[] createImageBytes(String format) throws Exception {
+        BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        img.setRGB(0, 0, Color.RED.getRGB());
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(img, format, baos);
+        return baos.toByteArray();
     }
 
     @Test
     public void testOnlyValidImagesAreIndexed(@TempDir Path tempDir) throws Exception {
         // Given a temporary folder with mixed file types
         ImageDao.IMAGE_DIR = tempDir.toString() + "/";
-        
-        // Create valid images
-      
-        Files.write(tempDir.resolve("valid2.png"), new byte[]{1, 2, 3});
-        Files.write(tempDir.resolve("valid3.jpeg"), new byte[]{1, 2, 3});
-        
+
+        // Create valid images using real image bytes so BoofCVEvaluator can parse them
+        Files.write(tempDir.resolve("valid2.png"), createImageBytes("png"));
+        Files.write(tempDir.resolve("valid3.jpeg"), createImageBytes("jpeg"));
+
         // Create invalid files
         Files.write(tempDir.resolve("invalid1.txt"), "This is a text file".getBytes());
         Files.write(tempDir.resolve("invalid2.pdf"), "Fake PDF".getBytes());
-        Files.write(tempDir.resolve("test.JPG"), new byte[]{1, 2, 3});
+        Files.write(tempDir.resolve("test.JPG"), createImageBytes("jpeg"));
         
         // Execute initialization
         imageDao.afterPropertiesSet();
@@ -88,13 +103,13 @@ public class ImageDaoTests {
         List<Image> retrieved = imageDao.retrieveAll();
         
         // Verify that only valid images are in the map (3 lowercase + 1 uppercase = 4)
-        assertEquals(2, retrieved.size(), "Il ne devrait y avoir que 2 images indexées");
-        
+        assertEquals(2, retrieved.size(), "Only 2 images should be indexed");
+
         // Assert invalid files are not in the list
         boolean hasTxt = retrieved.stream().anyMatch(img -> img.getName().endsWith(".txt"));
         boolean hasPdf = retrieved.stream().anyMatch(img -> img.getName().endsWith(".pdf"));
-        
-        assertFalse(hasTxt, "Les fichiers texte (.txt) ne doivent pas être indexés");
-        assertFalse(hasPdf, "Les fichiers PDF (.pdf) ne doivent pas être indexés");
+
+        assertFalse(hasTxt, "Text files (.txt) must not be indexed");
+        assertFalse(hasPdf, "PDF files (.pdf) must not be indexed");
     }
 }

@@ -7,9 +7,17 @@ spring:
       max-request-size: 10MB
   config:
     import: optional:file:.env[.properties]
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
   datasource:
-    url: "jdbc:postgresql://${HOST_NAME}:5432/${DATABASE_NAME}"
-    username: ${DATABASE_NAME}
+    url: "jdbc:postgresql://${HOST_NAME}:${DATABASE_PORT}/${DATABASE_NAME}"
+    username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
 
 server:
